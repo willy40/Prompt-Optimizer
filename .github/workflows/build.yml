@@ -1,0 +1,144 @@
+# Builds and tests both .vsix files. A version in package.json that has no
+# published release yet, pushed to main, is released as v<version>.
+# The files go straight to the release: workflow artifacts would exceed the quota.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  # A release run is never cancelled; a newer push waits for it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Decides whether to release and creates (or reuses) the draft.
+  plan:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # drafts are visible and creatable only with write access
+    outputs:
+      release: ${{ steps.draft.outputs.release }}
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version must be x.y.z"
+            exit 1
+          fi
+          tag="v$version"
+          release=true
+          # "gh release view" finds drafts too.
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh.err"); then
+            if [ "$draft" = true ]; then
+              # Left by a failed run: reuse it for this commit.
+              gh release edit "$tag" --target "$GITHUB_SHA"
+            else
+              echo "$tag is already released: build and test only."
+              release=false
+            fi
+          elif grep -q 'release not found' "$RUNNER_TEMP/gh.err"; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          else
+            cat "$RUNNER_TEMP/gh.err" >&2
+            exit 1
+          fi
+          echo "release=$release" >>"$GITHUB_OUTPUT"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+
+  # Nothing to release: build and test with a read-only token.
+  check:
+    needs: plan
+    if: ${{ !cancelled() && (needs.plan.result == 'skipped' || needs.plan.outputs.release == 'false') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, script: 'package:win' }
+          - { os: ubuntu-latest, script: 'package:linux' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs the type check, the tests and the production build.
+      - run: npm run ${{ matrix.script }}
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, script: 'package:win', target: win32-x64 }
+          - { os: ubuntu-latest, script: 'package:linux', target: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: write # upload to the draft release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs the type check, the tests and the production build.
+      - run: npm run ${{ matrix.script }}
+      - name: Upload to the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          # A re-run of an old workflow must not replace the files of a newer one.
+          state=$(gh release view "$TAG" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')
+          if [ "$state" != "true $GITHUB_SHA" ]; then
+            echo "::error::$TAG is no longer a draft of this commit"
+            exit 1
+          fi
+          gh release upload "$TAG" "prompt-optimizer-claude-$TARGET-${TAG#v}.vsix" --clobber
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # publish the draft
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          state=$(gh release view "$TAG" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')
+          if [ "$state" != "true $GITHUB_SHA" ]; then
+            echo "::error::$TAG is no longer a draft of this commit"
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false

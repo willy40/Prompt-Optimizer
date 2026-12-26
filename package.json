@@ -1,0 +1,157 @@
+{
+  "name": "prompt-optimizer-claude",
+  "displayName": "Claude with Prompt Optimizer",
+  "description": "Claude agent panel that rewrites prompts with Azure OpenAI before sending them.",
+  "version": "0.0.17",
+  "private": true,
+  "publisher": "local",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/willy40/Prompt-Optimizer.git"
+  },
+  "engines": {
+    "vscode": "^1.150.0",
+    "node": ">=20"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onWebviewPanel:promptOptimizer.chatWindow"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "promptOptimizer",
+          "title": "Claude Optimizer",
+          "icon": "$(comment-discussion)"
+        }
+      ]
+    },
+    "views": {
+      "promptOptimizer": [
+        {
+          "type": "webview",
+          "id": "promptOptimizer.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "promptOptimizer.setAzureApiKey",
+        "title": "Set Azure API Key",
+        "category": "Claude Optimizer"
+      },
+      {
+        "command": "promptOptimizer.clearAzureApiKey",
+        "title": "Clear Azure API Key",
+        "category": "Claude Optimizer"
+      },
+      {
+        "command": "promptOptimizer.newConversation",
+        "title": "New Conversation",
+        "category": "Claude Optimizer"
+      },
+      {
+        "command": "promptOptimizer.openInWindow",
+        "title": "Open Chat in New Window",
+        "category": "Claude Optimizer"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Optimizer",
+      "properties": {
+        "promptOptimizer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Rewrite prompts with Azure OpenAI before sending them to Claude."
+        },
+        "promptOptimizer.autoSend": {
+          "type": "boolean",
+          "default": false,
+          "description": "Send the optimized prompt without showing the preview."
+        },
+        "promptOptimizer.skipMaxLength": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 0,
+          "description": "Messages with at most this many characters are sent unchanged."
+        },
+        "promptOptimizer.brevityRule": {
+          "type": "string",
+          "default": "Be maximally concise, bullet points only, no intro or outro.",
+          "description": "Value substituted for ${brevityRule} in the optimizer system prompt."
+        },
+        "promptOptimizer.systemPromptPath": {
+          "type": "string",
+          "default": ".vscode/optimizer-prompt.md",
+          "description": "Workspace-relative path of the optimizer system prompt."
+        },
+        "promptOptimizer.azure.endpoint": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Full chat completions URL. Falls back to AZURE_OPENAI_ENDPOINT."
+        },
+        "promptOptimizer.azure.deployment": {
+          "type": "string",
+          "default": "gpt-5.4-mini",
+          "description": "Azure OpenAI deployment (model) name."
+        },
+        "promptOptimizer.azure.timeoutMs": {
+          "type": "integer",
+          "default": 15000,
+          "minimum": 1000,
+          "description": "Azure request timeout in milliseconds."
+        },
+        "promptOptimizer.claude.model": {
+          "type": "string",
+          "enum": [
+            "sonnet",
+            "opus",
+            "haiku"
+          ],
+          "default": "sonnet",
+          "description": "Default Claude model."
+        },
+        "promptOptimizer.continueLastConversation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the last conversation of the workspace folder when the panel opens, and continue it."
+        },
+        "promptOptimizer.includeEditorContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Pass the editor selection, or the path of the open file, to Claude. It is never sent to Azure."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.webview.json",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "vscode:prepublish": "npm run typecheck && npm test && node esbuild.mjs --production",
+    "package:win": "node scripts/package.mjs win32-x64",
+    "package:linux": "node scripts/package.mjs linux-x64"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/vscode": "~1.150.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  }
+}

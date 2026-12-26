@@ -1,0 +1,811 @@
+:root {
+  --radius-small: 4px;
+  --radius-medium: 6px;
+  --radius-large: 10px;
+  --radius-pill: 999px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+select,
+textarea {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  border-radius: var(--radius-medium);
+  font: inherit;
+}
+
+select {
+  padding: 3px 6px;
+}
+
+select.pill {
+  flex: none;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+/* Replaces the square native popup with one in the theme's colours. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 3px 10px;
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    line-height: normal;
+  }
+
+  /* Only a holder for the label: the general button style must not reach it. */
+  select > button {
+    all: unset;
+    display: contents;
+  }
+
+  select::picker-icon {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: rotate(45deg);
+  }
+
+  ::picker(select) {
+    max-width: calc(100vw - 16px);
+    margin-block: 4px;
+    padding: 4px;
+    color: var(--vscode-menu-foreground, var(--vscode-dropdown-foreground));
+    background: var(--vscode-menu-background, var(--vscode-dropdown-background));
+    border: 1px solid
+      var(--vscode-contrastBorder, var(--vscode-menu-border, var(--vscode-dropdown-border, transparent)));
+    border-radius: var(--radius-large);
+    box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+  }
+
+  #permission-mode::picker(select) {
+    width: 260px;
+    position-area: block-start span-inline-end;
+  }
+
+  select option {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 0;
+    padding: 4px 8px;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-medium);
+    outline: none;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  select option:hover,
+  select option:focus {
+    color: var(--vscode-list-hoverForeground, inherit);
+    background: var(--vscode-list-hoverBackground);
+    border-color: var(--vscode-contrastActiveBorder, transparent);
+  }
+
+  select option:focus-visible {
+    outline: none;
+    border-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  }
+
+  select option::checkmark {
+    font-size: 0.85em;
+  }
+
+  .description {
+    display: block;
+    color: var(--vscode-descriptionForeground);
+    font-size: 0.85em;
+  }
+
+  /* The closed button shows the label only. */
+  selectedcontent .description {
+    display: none;
+  }
+}
+
+input[type='checkbox'] {
+  border-radius: var(--radius-small);
+}
+
+textarea {
+  width: 100%;
+  padding: 6px;
+  resize: vertical;
+}
+
+button {
+  padding: 4px 10px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: var(--radius-medium);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  background: var(--vscode-button-hoverBackground);
+}
+
+button.secondary {
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+button.secondary:hover:enabled {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button.icon,
+button.icon:hover:enabled {
+  display: inline-flex;
+  padding: 3px;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  background: none;
+  border-color: var(--vscode-contrastBorder, transparent);
+}
+
+button.icon:hover:enabled {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+}
+
+.placeholder p {
+  margin: 0;
+}
+
+button.usage,
+button.usage:hover:enabled {
+  padding: 4px 2px;
+  color: var(--vscode-descriptionForeground);
+  background: none;
+  border-color: transparent;
+}
+
+button.context,
+button.context:hover:enabled {
+  /* Takes what the row leaves, so a long file name never pushes Send to a new line. */
+  flex: 1 1 0;
+  min-width: 3em;
+  text-align: left;
+  padding: 2px 8px;
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  background: none;
+  border-color: transparent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.usage[data-level='warning'] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+button.usage[data-level='critical'] {
+  color: var(--vscode-errorForeground);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+#log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+#cards {
+  max-height: 60%;
+  overflow-y: auto;
+  padding: 0 8px;
+}
+
+#status {
+  padding: 0 8px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.composer {
+  position: relative;
+  padding: 8px;
+}
+
+/* The list of `@` files and `/` commands, above the input. */
+.mentions {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% - 4px);
+  left: 8px;
+  z-index: 1;
+  max-height: min(240px, 50vh);
+  padding: 4px;
+  overflow-y: auto;
+  color: var(--vscode-menu-foreground, var(--vscode-dropdown-foreground));
+  background: var(--vscode-menu-background, var(--vscode-dropdown-background));
+  border: 1px solid
+    var(--vscode-contrastBorder, var(--vscode-menu-border, var(--vscode-dropdown-border, transparent)));
+  border-radius: var(--radius-large);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+
+.mentions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mentions li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mentions li:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.mentions li[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+  background: var(--vscode-list-activeSelectionBackground);
+  border-color: var(--vscode-contrastActiveBorder, transparent);
+}
+
+.mention-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-folder {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.85em;
+  opacity: 0.7;
+  text-overflow: ellipsis;
+}
+
+.command-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-alias,
+.command-hint,
+.command-description {
+  overflow: hidden;
+  font-size: 0.85em;
+  opacity: 0.7;
+  text-overflow: ellipsis;
+}
+
+.command-alias {
+  flex: none;
+}
+
+.command-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 30%;
+  font-style: italic;
+}
+
+.command-description {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.mention-empty {
+  padding: 3px 8px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.turn-usage {
+  margin: 2px 0 8px;
+  font-size: max(10px, 0.8em);
+  line-height: 1.3;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+/* The line sits close under its answer. */
+.message:has(+ .turn-usage) {
+  margin-bottom: 0;
+}
+
+.message:has(+ .turn-usage) > :last-child {
+  margin-bottom: 0;
+}
+
+/* A link only while Ctrl (Cmd) is held, so text is selected as usual. */
+.file-ref {
+  border-radius: var(--radius-small);
+}
+
+body.mod-down .file-ref:hover {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.composer-box {
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  border-radius: var(--radius-large);
+}
+
+.composer-box:has(textarea:focus) {
+  border-color: var(--vscode-focusBorder);
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* The box around it draws the border and the focus ring. */
+.composer textarea {
+  display: block;
+  padding: 8px 10px;
+  background: none;
+  border: 0;
+  outline: none;
+  border-radius: var(--radius-large) var(--radius-large) 0 0;
+}
+
+.composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 6px;
+}
+
+#submit {
+  margin-left: auto;
+}
+
+.message {
+  margin-bottom: 10px;
+}
+
+.message.user {
+  padding: 6px 8px;
+  background: var(--vscode-textBlockQuote-background);
+  border-left: 3px solid var(--vscode-textBlockQuote-border);
+  border-radius: var(--radius-large);
+}
+
+.message.assistant p {
+  white-space: pre-wrap;
+}
+
+.message.error {
+  padding: 6px 10px;
+  border: 1px solid var(--vscode-errorForeground);
+  border-radius: var(--radius-large);
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.muted,
+.note {
+  color: var(--vscode-descriptionForeground);
+}
+
+.error {
+  color: var(--vscode-errorForeground);
+}
+
+pre {
+  max-height: 240px;
+  margin: 4px 0;
+  padding: 6px;
+  overflow: auto;
+  background: var(--vscode-textCodeBlock-background);
+  /* Visible only in high contrast themes, which set the colour. */
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  border-radius: var(--radius-medium);
+  font-family: var(--vscode-editor-font-family);
+}
+
+pre.wrap {
+  white-space: pre-wrap;
+}
+
+code {
+  font-family: var(--vscode-editor-font-family);
+}
+
+:not(pre) > code {
+  padding: 0 3px;
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: var(--radius-small);
+}
+
+p.heading {
+  font-weight: 600;
+}
+
+/* Markdown of answers and plans. The default indent is too wide for a narrow panel. */
+.message.assistant ul,
+.message.assistant ol,
+.plan ul,
+.plan ol {
+  padding-left: 20px;
+}
+
+li > ul,
+li > ol {
+  margin: 2px 0;
+}
+
+li > p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+
+li.task {
+  list-style: none;
+}
+
+li.task > input {
+  margin: 0 6px 0 -18px;
+  vertical-align: middle;
+}
+
+blockquote {
+  margin: 6px 0;
+  padding: 0 8px;
+  background: var(--vscode-textBlockQuote-background);
+  border-left: 3px solid var(--vscode-textBlockQuote-border);
+}
+
+blockquote p {
+  white-space: pre-wrap;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, var(--vscode-contrastBorder)));
+}
+
+/* The frame; a table wider than the panel scrolls inside it. */
+.table {
+  width: fit-content;
+  max-width: 100%;
+  margin: 6px 0;
+  overflow-x: auto;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, var(--vscode-contrastBorder, gray)));
+  border-radius: var(--radius-large);
+}
+
+.table table {
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 3px 8px;
+  border: solid var(--vscode-widget-border, var(--vscode-panel-border, var(--vscode-contrastBorder, gray)));
+  border-width: 0 1px 1px 0;
+  text-align: left;
+  vertical-align: top;
+  /* The log breaks anywhere, which would leave columns one letter wide. */
+  overflow-wrap: normal;
+}
+
+.table th {
+  background: var(--vscode-textCodeBlock-background);
+}
+
+.table tr > :last-child {
+  border-right: 0;
+}
+
+.table tbody tr:last-child > td,
+.table table:not(:has(td)) th {
+  border-bottom: 0;
+}
+
+.table .align-center {
+  text-align: center;
+}
+
+.table .align-right {
+  text-align: right;
+}
+
+.plan {
+  max-height: 320px;
+  margin: 4px 0;
+  padding: 0 8px;
+  overflow-y: auto;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  border-radius: var(--radius-medium);
+}
+
+.plan p {
+  white-space: pre-wrap;
+}
+
+.tool {
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  border-radius: var(--radius-medium);
+}
+
+.tool summary {
+  cursor: pointer;
+  border-radius: var(--radius-small);
+}
+
+.tool-hint,
+.tool-status {
+  margin-left: 6px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.tool-status {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  border-radius: var(--radius-pill);
+  font-size: 0.85em;
+}
+
+.tool.failed .tool-status {
+  color: var(--vscode-errorForeground);
+}
+
+.card {
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: var(--radius-large);
+  overflow-wrap: anywhere;
+}
+
+.card.failed {
+  border-color: var(--vscode-errorForeground);
+}
+
+.card .title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.metrics dt {
+  color: var(--vscode-descriptionForeground);
+}
+
+.metrics dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-header .title {
+  margin: 0 auto 0 0;
+}
+
+.card-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.mcp-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mcp-server {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  border-radius: var(--radius-medium);
+}
+
+.mcp-server .actions {
+  margin-top: 6px;
+}
+
+.mcp-name {
+  margin-right: 6px;
+  font-weight: 600;
+}
+
+.mcp-status {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.mcp-status[data-status='connected'] {
+  color: var(--vscode-charts-green, var(--vscode-foreground));
+}
+
+.mcp-status[data-status='pending'],
+.mcp-status[data-status='disabled'] {
+  color: var(--vscode-descriptionForeground);
+}
+
+.mcp-status[data-status='needs-auth'] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.mcp-status[data-status='failed'] {
+  color: var(--vscode-errorForeground);
+}
+
+.sessions input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 8px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  border-radius: var(--radius-medium);
+  font: inherit;
+}
+
+.sessions-list {
+  max-height: min(40vh, 320px);
+  margin: 6px 0 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+button.session,
+button.session:hover:enabled {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  color: var(--vscode-foreground);
+  background: transparent;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  border-radius: var(--radius-medium);
+  text-align: left;
+}
+
+button.session:hover:not([aria-disabled='true']),
+button.session:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+}
+
+button.session[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button.session .session-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+button.session .muted {
+  display: block;
+  font-size: 0.9em;
+}
+
+/* Too narrow for one row: the context label goes under the mode picker and Send. */
+@media (max-width: 300px) {
+  button.context,
+  button.context:hover:enabled {
+    flex-basis: 100%;
+    order: 1;
+  }
+}

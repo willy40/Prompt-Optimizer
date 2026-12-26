@@ -1,0 +1,9 @@
+**
+!package.json
+!dist/**
+!media/**
+!prompts/**
+!node_modules/@anthropic-ai/claude-agent-sdk/**
+**/*.map
+**/*.d.ts
+**/.gitkeep
