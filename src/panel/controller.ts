@@ -25,6 +25,7 @@ import type {
 } from '../types';
 import { relativeTime } from '../webview/format';
 import { cleanCommands } from './commands';
+import { PermissionDiffs, type DiffDeps } from './diff';
 import { contextLabel, withContext } from './editorContext';
 import { ElicitationPanel } from './elicitation';
 import { FileSearch, type FileSearchDeps } from './files';
@@ -59,6 +60,8 @@ export interface ChatControllerDeps {
   files: FileSearchDeps & OpenFileDeps;
   /** Opens a checked URL of an MCP server in the browser; false when it did not happen. */
   openExternal?(url: string): PromiseLike<boolean>;
+  /** The diff of `Edit` and `Write` approval cards. */
+  diff?: DiffDeps;
   /** Delay between re-reads of MCP servers that are still connecting. */
   mcpPollMs?: number;
 }
@@ -117,6 +120,7 @@ export class ChatController {
     elicit: (request, signal) => this.elicitations.request(request, signal),
   };
   private readonly elicitations: ElicitationPanel;
+  private readonly diffs: PermissionDiffs;
 
   private post: ((message: HostMessage) => void) | undefined;
   private readonly mcp: McpPanel;
@@ -164,6 +168,7 @@ export class ChatController {
     this.deps = deps;
     this.model = deps.initialModel;
     this.fileSearch = new FileSearch(deps.files);
+    this.diffs = new PermissionDiffs(deps.diff, (message) => this.send(message));
     const readySession = async () => {
       if (this.resetting) await this.resetting;
       if (this.disposed) throw new Error('Panel został zamknięty.');
@@ -258,6 +263,8 @@ export class ChatController {
       case 'permission_decision':
         this.decidePermission(parsed.id, parsed.decision);
         return;
+      case 'show_diff':
+        return this.diffs.show(parsed.id);
       case 'question_answer':
         this.answerQuestion(parsed.id, parsed.answers);
         return;
@@ -531,6 +538,7 @@ export class ChatController {
     for (const { request, draft } of this.pending.values()) {
       this.send({ type: 'permission_request', request, ...(draft ? { draft } : {}) });
     }
+    this.diffs.restore();
   }
 
   /** `/cost` and `/usage`: answered here, whatever the phase. */
@@ -821,12 +829,14 @@ export class ChatController {
       const settle = (reply: PermissionReply) => {
         if (!this.pending.delete(request.id)) return;
         signal.removeEventListener('abort', onAbort);
+        this.diffs.remove(request.id);
         this.send({ type: 'permission_closed', id: request.id });
         resolve(reply);
       };
       signal.addEventListener('abort', onAbort, { once: true });
       this.pending.set(request.id, { request, settle });
       this.send({ type: 'permission_request', request });
+      this.diffs.add(request.id, request.toolName, request.input);
     });
   }
 

@@ -3,7 +3,18 @@ import * as vscode from 'vscode';
 import { createAgentSession } from './agent';
 import { createAzureKeyStore, createPromptOptimizer } from './optimizer';
 import type { OptimizerConfig } from './optimizer';
-import { ChatController, ChatHost, ChatViewProvider, discardRestoredWindows, editorFiles, isFile, pickEditorContext, windowDeps } from './panel';
+import {
+  ChatController,
+  ChatHost,
+  ChatViewProvider,
+  discardRestoredWindows,
+  editorDiffs,
+  editorFiles,
+  isFile,
+  isProposalTab,
+  pickEditorContext,
+  windowDeps,
+} from './panel';
 import type { AzureKeyStore, ClaudeModel } from './types';
 
 const SECTION = 'promptOptimizer';
@@ -19,6 +30,8 @@ export function activate(context: vscode.ExtensionContext): void {
     getWorkspaceRoot: workspaceRoot,
     defaultPromptPath: context.asAbsolutePath('prompts/default-optimizer-prompt.md'),
   });
+
+  const diffs = editorDiffs(() => config().get('autoOpenDiff', false));
 
   const controller = new ChatController({
     optimizer,
@@ -41,6 +54,7 @@ export function activate(context: vscode.ExtensionContext): void {
     getContextEnabled: () => config().get('includeEditorContext', true),
     setContextEnabled: (enabled) => updateSetting('includeEditorContext', enabled),
     files: editorFiles(),
+    diff: diffs.deps,
     // `openExternal` also takes a string and then opens it as written; a `Uri` would re-encode the query.
     openExternal: (url) => vscode.env.openExternal(url as unknown as vscode.Uri),
   });
@@ -50,6 +64,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     host,
     controller,
+    // After the controller, which closes the open diffs.
+    diffs.disposable,
     discardRestoredWindows(),
     vscode.window.registerWebviewViewProvider(VIEW_ID, new ChatViewProvider(context.extensionUri, host), {
       // Without this, switching to another sidebar view would close the panel,
@@ -84,6 +100,14 @@ function rememberFile(editor: vscode.TextEditor | undefined): void {
 const textTabUri = (tab: vscode.Tab | undefined) =>
   tab?.input instanceof vscode.TabInputText ? tab.input.uri : undefined;
 
+/** A proposed diff in front does not replace the user's file, as long as that one is open. */
+function frontFile(tab: vscode.Tab | undefined): vscode.Uri | undefined {
+  if (!isProposalTab(tab)) return textTabUri(tab);
+  const last = lastFileUri?.toString();
+  const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
+  return tabs.some((other) => textTabUri(other)?.toString() === last) ? lastFileUri : undefined;
+}
+
 function currentEditorContext() {
   const { activeTabGroup, all } = vscode.window.tabGroups;
   const active = activeTabGroup.activeTab;
@@ -92,8 +116,8 @@ function currentEditorContext() {
   return pickEditorContext({
     activeEditor: vscode.window.activeTextEditor,
     visibleEditors: vscode.window.visibleTextEditors,
-    activeTabUri: textTabUri(active),
-    besideUris: others.flatMap((group) => textTabUri(group.activeTab) ?? []),
+    activeTabUri: frontFile(active),
+    besideUris: others.flatMap((group) => frontFile(group.activeTab) ?? []),
     lastFileUri,
   });
 }

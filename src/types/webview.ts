@@ -71,6 +71,8 @@ export type HostMessage =
   /** A form or URL card of an MCP server. `permission_closed` closes it too. */
   | { type: 'elicitation_request'; request: Elicitation; draft?: ElicitationDraft; error?: string }
   | { type: 'permission_closed'; id: string }
+  /** For an approval card of a file change: whether it can be shown as a diff, and a remark. */
+  | { type: 'permission_diff'; id: string; available: boolean; note?: string }
   | { type: 'usage'; usage: UsageInfo }
   /** Answer to `/cost` or `/usage`, with the command as typed. It does not end a streaming answer. */
   | { type: 'session_metrics'; command: string; metrics: SessionMetrics }
@@ -112,6 +114,8 @@ export type WebviewMessage =
   | { type: 'submit'; text: string }
   | { type: 'preview_decision'; id: string; decision: PreviewDecision }
   | { type: 'permission_decision'; id: string; decision: PermissionDecision }
+  /** "Pokaż diff" of an approval card. */
+  | { type: 'show_diff'; id: string }
   /** The question card: sent, skipped, or changed (kept for a new view). */
   | { type: 'question_answer'; id: string; answers: QuestionAnswer[] }
   | { type: 'question_skip'; id: string }

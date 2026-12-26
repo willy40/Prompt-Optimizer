@@ -417,6 +417,25 @@ function showPermission(request: PermissionRequest, draft?: QuestionAnswer[]): v
   if (focus) deny.focus();
 }
 
+/** The button and the remark of a file change, which arrive after the card. */
+function showDiff(id: string, available: boolean, note?: string): void {
+  const card = permissionCards.get(id);
+  const actions = card?.querySelector('.actions');
+  if (!card || !actions) return;
+  let show = actions.querySelector<HTMLButtonElement>('.show-diff');
+  if (available && !show) {
+    show = button('Pokaż diff', () => vscode.postMessage({ type: 'show_diff', id }), 'secondary show-diff');
+    // At the end, so that no other button moves.
+    actions.append(show);
+  } else if (!available && show) {
+    if (document.activeElement === show) actions.querySelector('button')?.focus();
+    show.remove();
+  }
+  // Below the buttons, for the same reason.
+  card.querySelector('.diff-note')?.remove();
+  if (note) card.append(el('div', 'text muted diff-note', note));
+}
+
 function showElicitation(request: Elicitation, draft?: ElicitationDraft, error?: string): void {
   const previous = permissionCards.get(request.id);
   const hadFocus = previous?.contains(document.activeElement) ?? false;
@@ -528,6 +547,9 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       return;
     case 'elicitation_request':
       showElicitation(message.request, message.draft, message.error);
+      return;
+    case 'permission_diff':
+      showDiff(message.id, message.available, message.note);
       return;
     case 'permission_closed':
       closePermission(message.id);

@@ -43,6 +43,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 - With `includeEditorContext` on, a message to Claude also carries what is open in the editor when it is submitted: the selected text with its path and lines, or only the path when nothing is selected.
 - The file is that of the focused text editor. When there is none, or it is not a file (the Output view), it is the file of the active tab, if that tab is a plain text editor, with the selection of its visible editor. When the active tab is a webview (another chat panel, which can be the active one right after a reload), it is the file in front of another editor group, preferring the one focused last. The label follows editor, visibility and tab changes.
 - A selection over 20,000 characters is passed as a path and line range. Editors that do not show a file (output, diff sides from git) give no context.
+- A proposed diff of section 7.4 in front does not change the context: the file of the last focused editor stays, while it is open.
 - It is appended after the rewrite step, so Azure never receives it. Slash commands never carry it.
 - A label below the input shows the current context and switches it off or on. Each sent message shows the context it carried.
 
@@ -157,6 +158,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 | `azure.deployment` | `gpt-5.4-mini` |
 | `azure.timeoutMs` | `15000` |
 | `claude.model` | `sonnet` |
+| `autoOpenDiff` | `false` |
 
 - API key: stored in `SecretStorage`; falls back to `AZURE_OPENAI_KEY`.
 - Commands: **Set Azure API Key**, **Clear Azure API Key**, **New Conversation**.
@@ -223,6 +225,23 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 - `SandboxNetworkAccess` (documented input: `host`) gets the card "Dostęp do sieci: <host>" with the buttons of section 7. A name that is not plain ASCII, or is punycode, has a warning. Any other input gets the generic card.
 - `EnterPlanMode` shows as a readable tool row, and its card (if asked) as **Tryb planowania**.
 
+### 7.4 Diff of a file change
+
+- The approval card of `Edit` and `Write` gets **Pokaż diff** when the change can be reproduced for certain. The card appears at once; the button follows when the file has been read. The installed SDK has no multi edit tool; `NotebookEdit` has no diff.
+- It opens `vscode.diff` titled `<name> (propozycja Claude)`: left the file on disk, right the file after the change, scrolled to the first change. Both sides are documents of the scheme `promptoptimizer-diff`: read-only, in memory, never written to disk; the path ends with the file name, which picks the language mode. It is a normal tab; a second click reveals it.
+- It never opens in a group that holds the chat (the column rule of section 3.7). A click focuses it; with the chat detached the main window is brought to the front.
+- With `autoOpenDiff` on, it opens as soon as the card appears, without taking the keyboard focus.
+- When the request ends (decision, Stop, New Conversation, aborted signal, closed panel, end of the turn), its tab is closed wherever it was moved, and the content is dropped. Each pending request has its own diff. Closing the tab by hand does not answer the request. Tabs that a window reload restored are closed on activation.
+- While the card is open the file is watched (polled every 500 ms): a change updates the diff; when the change can no longer be reproduced, the tab closes and the button is replaced by the reason. It is read again on each click.
+- The diff compares with the disk, which is what the tool changes. With unsaved changes in an open editor the card says so.
+- No button, and a reason on the card: a path that is not a plain absolute local path (section 3.7), not a regular file, over 2,000,000 bytes (file or result), binary or not UTF-8 (UTF-16 included), a notebook, mixed line endings, `old_string` missing or found more than once without `replace_all`, a file that already exists for an empty `old_string`, unreadable.
+- **What the tools write**, compared byte for byte with the `Edit` and `Write` tools of the Claude Code binary of SDK 0.3.358 (called through `claude mcp serve`, and in real turns with Haiku):
+  - `Edit` matches with CRLF of the file read as LF. A CRLF file is written with CRLF only, whatever the parameters use. In an LF file a CRLF of `new_string` stays. In a file with both, the tool keeps or changes line ends line by line in a way that is not reproduced, hence no diff.
+  - `Edit` keeps a BOM; `old_string` cannot contain it.
+  - `new_string` is literal (`$&` and the like). An empty `new_string` also removes the line break after `old_string`, when `old_string` does not end with one and the file has that line break.
+  - The tool also accepts some near matches, such as straight quotes for curly ones; these get no diff.
+  - `Write` writes `content` as given, line endings included; a BOM of the old file stays.
+
 ## 8. Security
 
 - The extension is disabled in untrusted workspaces.
@@ -232,9 +251,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 
 ## 9. Scope
 
-**In v1:** streaming chat, prompt preview, approval cards, Stop, New Conversation.
-
-**Later:** editor diffs.
+**In v1:** streaming chat, prompt preview, approval cards, diffs of file changes, Stop, New Conversation.
 
 ## 10. Packaging
 

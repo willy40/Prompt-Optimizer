@@ -8,12 +8,18 @@ prompt -> Azure OpenAI rewrite -> preview -> Claude (Agent SDK)
 
 The panel itself is in Polish; labels are quoted below with a translation.
 
+![The change Claude proposes, as a diff in the editor, next to the approval card](docs/screenshots/diff.png)
+
+| The rewritten prompt, before it is sent | A question from Claude |
+| --- | --- |
+| ![Original and rewritten prompt with the buttons Send, Send original and Cancel](docs/screenshots/preview.png) | ![Question card with options](docs/screenshots/question.png) |
+
 ## Features
 
 - Preview of the original and the rewritten text: **Wyślij** (Send, the text is editable first), **Wyślij oryginał** (Send original), **Anuluj** (Cancel). With `autoSend` on there is no preview.
 - Only the text of your message goes to Azure: no history, no files, no editor context.
 - Streaming answers with Markdown, **Stop**, a model selector (Sonnet, Opus, Haiku) and permission modes: Manual, Accept edits, Plan, Auto.
-- Approval cards for tool calls.
+- Approval cards for tool calls. For a file change, **Pokaż diff** (Show diff) opens it as a read-only diff in the editor before you decide; the diff closes by itself afterwards. There is no button when the change cannot be shown exactly (the card says why).
 - Question cards when Claude asks you something: pick options or type **Inna odpowiedź** (Other answer), then **Wyślij odpowiedź** (Send answer) or **Pomiń** (Skip).
 - Cards for MCP servers that ask for input: a form (**Wyślij** / **Odrzuć**, Send / Decline), or a web page that is opened only after **Otwórz w przeglądarce** (Open in browser). What you type is not kept in the chat.
 - A note when a model refuses, saying which model answered instead.
@@ -74,6 +80,7 @@ Other commands: **Clear Azure API Key**, **New Conversation**, **Open Chat in Ne
 | `promptOptimizer.claude.model` | `sonnet` | Default Claude model: `sonnet`, `opus` or `haiku`. |
 | `promptOptimizer.continueLastConversation` | `true` | Show the last conversation of the workspace folder when the panel opens, and continue it. |
 | `promptOptimizer.includeEditorContext` | `true` | Pass the editor selection, or the path of the open file, to Claude. It is never sent to Azure. |
+| `promptOptimizer.autoOpenDiff` | `false` | Open the diff of a file change as soon as its approval card appears, without taking the keyboard focus. |
 
 ## In the panel
 

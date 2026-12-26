@@ -135,6 +135,8 @@ export function parseWebviewMessage(value: unknown): WebviewMessage | undefined 
       const answers = parseAnswers(value.answers);
       return typeof value.id === 'string' && answers ? { type: value.type, id: value.id, answers } : undefined;
     }
+    case 'show_diff':
+      return typeof value.id === 'string' ? { type: 'show_diff', id: value.id } : undefined;
     case 'question_skip':
       return typeof value.id === 'string' ? { type: 'question_skip', id: value.id } : undefined;
     case 'elicitation_submit':
