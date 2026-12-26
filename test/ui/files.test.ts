@@ -37,17 +37,31 @@ describe('file exclusions', () => {
     for (const outside of ['/w/ws', '/w/other/a.c', '/w']) assert.equal(relativeTo('/w/ws', outside, path.posix), undefined);
   });
 
-  it('joins the enabled entries of both settings, always with .git and node_modules', () => {
-    assert.equal(
-      buildExclude({ '**/*.o': true, '**/off': false, '**/x': { when: '$(basename).ts' } }, { 'build/**': true }),
-      '{**/.git,**/.git/**,**/node_modules,**/node_modules/**,**/*.o,**/*.o/**,build,build/**}',
+  const patterns = (exclude: string) => {
+    assert.match(exclude, /^\{[^{}]+\}$/);
+    return exclude.slice(1, -1).split(',');
+  };
+
+  it('always excludes repositories, dependencies and build output', () => {
+    const always = patterns(buildExclude());
+    for (const entry of ['**/.git', '**/node_modules', '**/Debug', '**/Release', '**/build', '**/dist', '**/out', '**/*.elf', '**/*.o']) {
+      assert.ok(always.includes(entry) && always.includes(`${entry}/**`), entry);
+    }
+    assert.equal(new Set(always).size, always.length);
+  });
+
+  it('adds the enabled entries of both settings', () => {
+    const always = patterns(buildExclude());
+    const all = patterns(
+      buildExclude({ '**/*.tmp': true, '**/off': false, '**/x': { when: '$(basename).ts' } }, { 'logs/**': true }),
     );
+    assert.deepEqual(all, [...always, '**/*.tmp', '**/*.tmp/**', 'logs', 'logs/**']);
   });
 
   it('expands inner braces and lets a later setting switch an entry off', () => {
-    const exclude = buildExclude({ '**/*.{o,d}': true, Debug: true }, { Debug: false });
-    assert.match(exclude, /\*\*\/\*\.o,.*\*\*\/\*\.d,/);
-    assert.doesNotMatch(exclude, /Debug|\{[^}]*\{/);
+    const always = patterns(buildExclude());
+    const all = patterns(buildExclude({ '**/*.{tmp,bak}': true, logs: true }, { logs: false }));
+    assert.deepEqual(all, [...always, '**/*.tmp', '**/*.tmp/**', '**/*.bak', '**/*.bak/**']);
   });
 });
 

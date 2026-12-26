@@ -87,7 +87,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 
 - Typing `@` at the start of the text or after whitespace, a bracket or a quote opens a file list above the input; `user@host` does not. Typing filters it, Up/Down moves, Enter, Tab or a click inserts. Escape closes only the list; so do blur and moving the caret out of the mention. Keys of an IME composition are left alone.
 - While the list has a match, or still waits for its first answer, Enter does not send. With no match it shows "Brak plików" and Enter sends.
-- Files come from `vscode.workspace.findFiles` in the first workspace folder, without what `files.exclude` and `search.exclude` switch on (entries with `when` are not applied), `.git` and `node_modules`; at most 20,000. They are listed when the list opens and filtered in the host; answers to older queries are dropped.
+- Files come from `vscode.workspace.findFiles` in the first workspace folder, without what `files.exclude` and `search.exclude` switch on (entries with `when` are not applied), and always without `.git`, `node_modules` and build output (`Debug`, `Release`, `build`, `dist`, `out`, `*.elf`, `*.map`, `*.o`, `*.bin`, `*.hex`); at most 20,000. They are listed when the list opens and filtered in the host; answers to older queries are dropped.
 - Ranking, ignoring case: name prefix, name substring, path substring, characters in order; shorter paths first. 20 are shown. With an empty query the files open in tabs come first.
 - The inserted text is `@relative/path.c ` with `/`, or `@"path with spaces.c" `.
 - The mention must reach Claude: paths mentioned in the original and missing from the rewritten text are appended on a last line.
