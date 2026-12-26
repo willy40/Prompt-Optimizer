@@ -135,7 +135,7 @@ describe('detached window', () => {
     const t = await inSidebar();
     await t.sidebar.send({ type: 'submit', text: 'hi' });
     t.emit({ type: 'text_delta', text: 'Od' });
-    let decision: string | undefined;
+    let decision: unknown;
     void t.ask().then((value) => (decision = value));
     await t.sidebar.send({ type: 'open_in_window' });
     assert.deepEqual([t.sidebar.pages.at(-1), t.window().pages], ['placeholder', ['window']]);
@@ -276,7 +276,7 @@ describe('detached window', () => {
     await t.host.openWindow();
     await t.window().send({ type: 'ready' });
     await t.window().send({ type: 'submit', text: 'hi' });
-    let decision: string | undefined;
+    let decision: unknown;
     void t.ask().then((value) => (decision = value));
     await t.host.attachBack();
     await t.sidebar.send({ type: 'ready' });

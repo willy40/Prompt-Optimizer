@@ -11,6 +11,7 @@ import type {
   OptimizeOutcome,
   PermissionBroker,
   PermissionDecision,
+  PermissionReply,
   PermissionMode,
   PermissionRequest,
   PreviewDecision,
@@ -158,7 +159,7 @@ function setup(options: { autoSend?: boolean; createError?: string } = {}) {
     await tick();
   };
   const ask = (patch: Partial<PermissionRequest> = {}, signal = new AbortController().signal) => {
-    const result: { value?: PermissionDecision } = {};
+    const result: { value?: PermissionReply } = {};
     void broker
       .request(
         { id: 'p1', toolName: 'Bash', input: { command: 'ls' }, canAlwaysAllow: true, defaultToNo: false, ...patch },

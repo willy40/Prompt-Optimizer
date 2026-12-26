@@ -41,6 +41,8 @@ export function activate(context: vscode.ExtensionContext): void {
     getContextEnabled: () => config().get('includeEditorContext', true),
     setContextEnabled: (enabled) => updateSetting('includeEditorContext', enabled),
     files: editorFiles(),
+    // `openExternal` also takes a string and then opens it as written; a `Uri` would re-encode the query.
+    openExternal: (url) => vscode.env.openExternal(url as unknown as vscode.Uri),
   });
 
   const host = new ChatHost({ controller, ...windowDeps(context.extensionUri, VIEW_ID) });

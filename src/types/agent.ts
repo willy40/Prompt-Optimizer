@@ -24,8 +24,97 @@ export interface TurnUsage {
   otherTokens?: number;
 }
 
+export interface QuestionOption {
+  label: string;
+  description: string;
+  preview?: string;
+}
+
+/** One question of the `AskUserQuestion` tool, validated. Its texts are model output. */
+export interface Question {
+  question: string;
+  header: string;
+  options: QuestionOption[];
+  multiSelect: boolean;
+}
+
+/** What the user has chosen for one question in the card. */
+export interface QuestionAnswer {
+  /** Labels of options, as Claude wrote them. */
+  selected: string[];
+  /** Whether "Inna odpowiedź" is chosen, and what its field holds. */
+  other: boolean;
+  text: string;
+}
+
+/** A question that has ended, as the chat keeps it. */
+export interface QuestionRecord {
+  status: 'answered' | 'skipped' | 'unanswered';
+  /** `answer` is absent without an answer, or when it cannot be read. */
+  items: { header: string; question: string; answer?: string }[];
+}
+
+/** One field of a form that an MCP server asks for. Its texts come from the server. */
+export interface ElicitationField {
+  name: string;
+  title: string;
+  description?: string;
+  required: boolean;
+  kind: 'string' | 'number' | 'integer' | 'boolean' | 'choice' | 'multi';
+  format?: 'email' | 'uri' | 'date' | 'date-time';
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  /** For `choice` and `multi`. */
+  options?: { value: string; label: string }[];
+  default?: ElicitationValue;
+}
+
+/** A value of the content sent to an MCP server. */
+export type ElicitationValue = string | number | boolean | string[];
+
+/** What the form holds: the text of a field, a checkbox, or the chosen values. */
+export type ElicitationDraft = Record<string, string | boolean | string[]>;
+
+/** A URL that may be opened; `href` is `scheme` + `host` + `rest`. */
+export interface ExternalLink {
+  href: string;
+  scheme: string;
+  host: string;
+  rest: string;
+  punycode: boolean;
+}
+
+/**
+ * A request of an MCP server for user input. A form without `fields` has a schema that cannot be
+ * shown; a URL without `link` may not be opened.
+ */
+export type Elicitation = {
+  id: string;
+  server: string;
+  message: string;
+  title?: string;
+  displayName?: string;
+  description?: string;
+} & ({ mode: 'form'; fields?: ElicitationField[] } | { mode: 'url'; url: string; link?: ExternalLink });
+
+/** The MCP `ElicitResult`. */
+export type ElicitationReply =
+  | { action: 'accept'; content?: Record<string, ElicitationValue> }
+  | { action: 'decline' }
+  | { action: 'cancel' };
+
 export type AgentEvent =
   | { type: 'text_delta'; text: string }
+  /** A remark in the chat log, such as a refusal of a model. */
+  | { type: 'note'; text: string }
+  /** Takes back answer text and tool rows that a later message replaces. */
+  | { type: 'retract'; text: string; toolUseIds: string[] }
+  /** Instead of `tool_start` and `tool_end` for a well-formed `AskUserQuestion` call. */
+  | { type: 'question'; toolUseId: string; record: QuestionRecord }
   | { type: 'tool_start'; toolUseId: string; toolName: string; input: Record<string, unknown> }
   | { type: 'tool_end'; toolUseId: string; isError: boolean }
   /** The conversation was cleared, for example by `/clear`. */
@@ -94,6 +183,7 @@ export type HistoryItem =
   | { type: 'text'; text: string }
   /** `isError` is absent when no result was stored. */
   | { type: 'tool'; toolUseId: string; toolName: string; input: Record<string, unknown>; isError?: boolean }
+  | { type: 'question'; toolUseId: string; record: QuestionRecord }
   | { type: 'interrupted' };
 
 export interface LoadedConversation {
@@ -110,14 +200,24 @@ export interface PermissionRequest {
   description?: string;
   canAlwaysAllow: boolean;
   defaultToNo: boolean;
+  /** Set for a well-formed `AskUserQuestion` call, which gets a question card instead. */
+  questions?: Question[];
 }
 
 export type PermissionDecision = 'allow' | 'allow_always' | 'deny';
 
+/**
+ * The reply to a request. A question is answered with one text per question, or skipped;
+ * `deny` then means that it was cancelled.
+ */
+export type PermissionReply = PermissionDecision | 'skip' | { answers: string[] };
+
 /** Implemented by the panel, called by the agent from `canUseTool`. */
 export interface PermissionBroker {
   /** Resolves to `deny` when the signal aborts. */
-  request(request: PermissionRequest, signal: AbortSignal): Promise<PermissionDecision>;
+  request(request: PermissionRequest, signal: AbortSignal): Promise<PermissionReply>;
+  /** Input for an MCP server; `cancel` when the signal aborts. Without it such requests are declined. */
+  elicit?(request: Elicitation, signal: AbortSignal): Promise<ElicitationReply>;
 }
 
 export interface AgentSession {

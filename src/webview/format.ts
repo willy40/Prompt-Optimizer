@@ -32,6 +32,8 @@ export function revealHidden(text: string): string {
 }
 
 export function formatToolInput(toolName: string, input: Record<string, unknown>): Section[] {
+  // Has no parameters, so there is nothing to show.
+  if (toolName === 'EnterPlanMode' && !Object.keys(input).length) return [];
   const shape = Object.hasOwn(SHAPES, toolName) ? SHAPES[toolName] : undefined;
   if (!shape || !shape.every(([key]) => typeof input[key] === 'string')) {
     return [{ label: 'Dane wejściowe', text: revealHidden(JSON.stringify(input, null, 2)) }];
@@ -48,11 +50,61 @@ export function formatToolInput(toolName: string, input: Record<string, unknown>
   return sections;
 }
 
+export interface NetworkHost {
+  /** As received, with hidden characters escaped. */
+  host: string;
+  /** Set when the name is not plain ASCII, or is punycode. */
+  warning?: string;
+}
+
+/**
+ * The host a sandboxed command wants to reach. The documented input of `SandboxNetworkAccess` is
+ * `host`; anything else gives undefined, so that the generic card shows all of it.
+ */
+export function networkHost(toolName: string, input: Record<string, unknown>): NetworkHost | undefined {
+  const { host } = input;
+  if (toolName !== 'SandboxNetworkAccess' || Object.keys(input).length !== 1) return undefined;
+  if (typeof host !== 'string' || !host || host.length > 300 || /[\s/\\?#@]/.test(host)) return undefined;
+  let ascii: string;
+  try {
+    ascii = new URL(`http://${host}`).hostname;
+  } catch {
+    return undefined;
+  }
+  const plain = /^[\x21-\x7e]+$/.test(host) && !/(^|\.)xn--/i.test(ascii);
+  return {
+    host: revealHidden(host),
+    ...(plain ? {} : { warning: `Uwaga: nazwa hosta nie jest zwykłym ASCII. Punycode: ${ascii}` }),
+  };
+}
+
+export interface CardWording {
+  isPlan: boolean;
+  heading: string;
+  allow: string;
+  deny: string;
+  /** A sentence shown instead of the raw input. */
+  text?: string;
+  warning?: string;
+}
+
 /** Wording of a permission card. `ExitPlanMode` asks to start implementing, even when it brings no plan. */
-export function cardWording(toolName: string) {
-  return toolName === 'ExitPlanMode'
-    ? { isPlan: true, heading: 'Plan do akceptacji', allow: 'Zacznij wdrażać', deny: 'Planuj dalej' }
-    : { isPlan: false, heading: `Zgoda na narzędzie: ${toolName}`, allow: 'Zezwól', deny: 'Odmów' };
+export function cardWording(toolName: string, input: Record<string, unknown> = {}): CardWording {
+  if (toolName === 'ExitPlanMode') {
+    return { isPlan: true, heading: 'Plan do akceptacji', allow: 'Zacznij wdrażać', deny: 'Planuj dalej' };
+  }
+  const plain = { isPlan: false, allow: 'Zezwól', deny: 'Odmów' };
+  const network = networkHost(toolName, input);
+  if (network) {
+    const { host, warning } = network;
+    const text = 'Polecenie uruchomione w piaskownicy chce połączyć się z tym hostem.';
+    return { ...plain, heading: `Dostęp do sieci: ${host}`, text, ...(warning ? { warning } : {}) };
+  }
+  if (toolName === 'EnterPlanMode' && !Object.keys(input).length) {
+    const text = 'Claude chce najpierw przygotować plan, bez zmian w plikach.';
+    return { isPlan: false, heading: 'Tryb planowania', allow: 'Przejdź do planowania', deny: 'Nie planuj', text };
+  }
+  return { ...plain, heading: `Zgoda na narzędzie: ${toolName}` };
 }
 
 /** The plan Claude asks to start on, or undefined when this is not a readable plan request. */
@@ -62,7 +114,8 @@ export function planText(toolName: string, input: Record<string, unknown>): stri
 }
 
 /** One-line hint for the tool entry in the log; the full input is shown when expanded. */
-export function toolSummary(input: Record<string, unknown>): string {
+export function toolSummary(input: Record<string, unknown>, toolName?: string): string {
+  if (toolName === 'EnterPlanMode') return 'Przejście w tryb planowania';
   for (const key of ['command', 'file_path', 'pattern', 'url', 'description']) {
     const value = input[key];
     if (typeof value === 'string' && value) return revealHidden(value.split('\n')[0] ?? '');

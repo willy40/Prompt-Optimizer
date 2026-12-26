@@ -1,4 +1,9 @@
-import type { SDKAssistantMessageError, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  SDKAssistantMessageError,
+  SDKModelRefusalFallbackMessage,
+  SDKModelRefusalNoFallbackMessage,
+  SDKResultMessage,
+} from '@anthropic-ai/claude-agent-sdk';
 
 const ASSISTANT_ERRORS: Record<SDKAssistantMessageError, string> = {
   authentication_failed: 'Błąd logowania do Claude. Zaloguj się w Claude Code (/login).',
@@ -38,6 +43,19 @@ export function resultErrorMessage(result: SDKResultMessage): string {
     default:
       return withDetail('Błąd podczas wykonywania zadania przez Claude.', result.errors.join('; '));
   }
+}
+
+/** What happened when a model refused, and what the user can do. */
+export function refusalNote(message: SDKModelRefusalFallbackMessage | SDKModelRefusalNoFallbackMessage): string {
+  const category = message.api_refusal_category ? ` (kategoria: ${message.api_refusal_category})` : '';
+  const refused = `Model ${message.original_model} odmówił odpowiedzi${category}.`;
+  if (message.subtype === 'model_refusal_no_fallback') {
+    return `${refused} Żaden inny model jej nie przejął. Przeformułuj prośbę albo wybierz inny model na liście.`;
+  }
+  const taken = `przejął model ${message.fallback_model}`;
+  return message.scope === 'local'
+    ? `${refused} Dotyczy zadania pobocznego, które ${taken}; model rozmowy się nie zmienił.`
+    : `${refused} Prośbę ${taken} i na nim zostaje dalsza rozmowa. Inny model możesz wybrać na liście.`;
 }
 
 export function errorText(error: unknown): string {

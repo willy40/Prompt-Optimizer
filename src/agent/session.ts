@@ -23,18 +23,21 @@ import type {
   McpServer,
   PermissionBroker,
   PermissionMode,
+  Question,
   SessionMetrics,
   SlashCommandInfo,
   TurnUsage,
   UsageInfo,
 } from '../types';
 import { toCommands } from './commands';
+import { createOnElicitation } from './elicitation';
 import { buildAgentEnv } from './env';
 import { historyTokens, toConversationInfo, toHistory } from './history';
 import { InputQueue } from './inputQueue';
 import { mcpSecrets, redact, toMcpServer } from './mcp';
-import { assistantErrorMessage, errorText, resultErrorMessage, withDetail } from './messages';
+import { assistantErrorMessage, errorText, refusalNote, resultErrorMessage, withDetail } from './messages';
 import { createCanUseTool } from './permissions';
+import { parseQuestions, QUESTION_TOOL, questionRecord } from './questions';
 import { readSessionCost, readUsage } from './usage';
 
 export interface AgentSessionDeps {
@@ -96,6 +99,10 @@ interface Connection {
   streamed: Set<string>;
   streamingId?: string;
   tools: Set<string>;
+  /** What each main-loop message of this turn put into the chat, by its uuid, in case it is replaced. */
+  shown: Map<string, { text: string; toolUseIds: string[] }>;
+  /** URL elicitations that may still report completion, as `server\0id`. */
+  urlRequests: Set<string>;
   /** Cost to add to this query's running total; fixed by its first non-zero total. */
   costBase?: number;
   /** The query's running total of tokens in `modelUsage`; unknown until the first result of a resumed one. */
@@ -144,6 +151,8 @@ class ClaudeSession implements AgentSession {
   /** From the last MCP status, to keep configuration values out of error texts. */
   private mcpSecrets: string[] = [];
   private turn: Turn | undefined;
+  /** Questions of Claude without a result yet, by tool use id. */
+  private readonly questions = new Map<string, Question[]>();
   private metrics = noMetrics();
   /**
    * Set for a resumed conversation whose earlier cost is not known: `pending` until the first total
@@ -198,6 +207,7 @@ class ClaudeSession implements AgentSession {
   reset(): Promise<void> {
     this.disconnect();
     this.forgetConversation();
+    this.questions.clear();
     // What Claude switched to by itself does not carry over.
     this.mode = this.userMode;
     this.endTurn({ type: 'turn_end', reason: 'interrupted' });
@@ -381,6 +391,7 @@ class ClaudeSession implements AgentSession {
         this.connection ??= this.connect(query);
       }
       this.connection.lastTurnFailed = false;
+      this.connection.shown.clear();
       this.connection.input.push({
         type: 'user',
         message: { role: 'user', content: prompt },
@@ -410,6 +421,7 @@ class ClaudeSession implements AgentSession {
       }
       return {};
     };
+    const urlRequests = new Set<string>();
     const options: Options = {
       cwd: this.deps.cwd,
       model: this.modelOverride ?? this.model,
@@ -420,6 +432,10 @@ class ClaudeSession implements AgentSession {
       tools: { type: 'preset', preset: 'claude_code' },
       env: buildAgentEnv(this.deps.env ?? process.env),
       canUseTool: createCanUseTool(this.deps.broker, abort.signal),
+      // Without it the SDK declines every request of an MCP server for user input.
+      onElicitation: createOnElicitation(this.deps.broker, abort.signal, (key) => urlRequests.add(key)),
+      // Without it Claude writes no previews. The card shows them as plain text.
+      toolConfig: { askUserQuestion: { previewFormat: 'markdown' } },
       hooks: { PostModelSwitch: [{ hooks: [onModelSwitch] }] },
       ...(resume ? { resume } : {}),
       ...(this.deps.pathToClaudeCodeExecutable
@@ -435,6 +451,8 @@ class ClaudeSession implements AgentSession {
       lastTurnFailed: false,
       streamed: new Set(),
       tools: new Set(),
+      shown: new Map(),
+      urlRequests,
       // A new conversation has used nothing yet.
       ...(resume === undefined ? { modelTokens: 0 } : {}),
     };
@@ -497,7 +515,7 @@ class ClaudeSession implements AgentSession {
         this.handleAssistant(connection, message);
         break;
       case 'user':
-        this.handleUser(message);
+        this.handleUser(connection, message);
         break;
       case 'result':
         this.handleResult(connection, message);
@@ -531,6 +549,19 @@ class ClaudeSession implements AgentSession {
           const done = trigger === 'auto' ? 'Automatycznie skompaktowano rozmowę' : 'Skompaktowano rozmowę';
           const size = after === undefined ? `${before}` : `${before} → ${after}`;
           this.emitText(`\n\n${done} (${size} tokenów).\n\n`);
+        } else if (message.subtype === 'model_refusal_fallback') {
+          this.retract(connection, message.retracted_message_uuids);
+          // `local`: only a subagent or side question fell back. Absent means the session.
+          if (message.scope !== 'local') this.reportModel(message.fallback_model);
+          this.emit({ type: 'note', text: refusalNote(message) });
+        } else if (message.subtype === 'model_refusal_no_fallback') {
+          this.emit({ type: 'note', text: refusalNote(message) });
+        } else if (message.subtype === 'elicitation_complete') {
+          const { mcp_server_name: server, elicitation_id: id } = message;
+          // Unknown and repeated ids are ignored, as the MCP specification asks.
+          if (connection.urlRequests.delete(`${server}\0${id}`)) {
+            this.emit({ type: 'note', text: `Serwer „${server}” potwierdził zakończenie operacji w przeglądarce.` });
+          }
         } else if (message.subtype === 'local_command_output') {
           this.emitText(message.content);
         }
@@ -556,6 +587,7 @@ class ClaudeSession implements AgentSession {
     const { id, content } = message.message;
     const text = content.map((block) => (block.type === 'text' ? block.text : '')).join('');
 
+    this.retract(connection, message.supersedes);
     if (main && message.error) {
       if (this.turn) this.turn.error = assistantErrorMessage(message.error, text);
       else this.emit({ type: 'error', message: assistantErrorMessage(message.error, text) });
@@ -564,10 +596,19 @@ class ClaudeSession implements AgentSession {
     // A normal reply after an error means the CLI recovered.
     if (main && this.turn) this.turn.error = undefined;
     if (main && !connection.streamed.has(id)) this.emitText(text);
+    if (main) {
+      const toolUseIds = content.flatMap((block) => (block.type === 'tool_use' ? [block.id] : []));
+      connection.shown.set(message.uuid, { text, toolUseIds });
+    }
 
     for (const block of content) {
       if (block.type !== 'tool_use' || connection.tools.has(block.id)) continue;
       connection.tools.add(block.id);
+      const questions = block.name === QUESTION_TOOL ? parseQuestions(block.input) : undefined;
+      if (questions) {
+        this.questions.set(block.id, questions);
+        continue;
+      }
       this.emit({
         type: 'tool_start',
         toolUseId: block.id,
@@ -577,13 +618,37 @@ class ClaudeSession implements AgentSession {
     }
   }
 
-  private handleUser(message: Extract<SDKMessage, { type: 'user' }>): void {
+  /** Removes what the named messages put into the chat. Naming one again does nothing. */
+  private retract(connection: Connection, uuids: readonly string[] | undefined): void {
+    for (const uuid of uuids ?? []) {
+      const shown = connection.shown.get(uuid);
+      if (!shown) continue;
+      connection.shown.delete(uuid);
+      for (const id of shown.toolUseIds) this.questions.delete(id);
+      if (shown.text || shown.toolUseIds.length) this.emit({ type: 'retract', ...shown });
+    }
+  }
+
+  private handleUser(connection: Connection, message: Extract<SDKMessage, { type: 'user' }>): void {
     if ('isReplay' in message && message.isReplay) return;
     const { content } = message.message;
     if (typeof content === 'string') return;
+    if (message.uuid && message.parent_tool_use_id === null) {
+      const toolUseIds = content.flatMap((block) => (block.type === 'tool_result' ? [block.tool_use_id] : []));
+      connection.shown.set(message.uuid, { text: '', toolUseIds });
+    }
     for (const block of content) {
       if (block.type !== 'tool_result') continue;
-      this.emit({ type: 'tool_end', toolUseId: block.tool_use_id, isError: block.is_error === true });
+      const toolUseId = block.tool_use_id;
+      const isError = block.is_error === true;
+      const questions = this.questions.get(toolUseId);
+      if (!questions) {
+        this.emit({ type: 'tool_end', toolUseId, isError });
+        continue;
+      }
+      this.questions.delete(toolUseId);
+      const result = { content: block.content, isError, structured: message.tool_use_result };
+      this.emit({ type: 'question', toolUseId, record: questionRecord(questions, result) });
     }
   }
 
@@ -701,6 +766,11 @@ class ClaudeSession implements AgentSession {
     const turn = this.turn;
     if (!turn) return;
     this.turn = undefined;
+    // Interrupted or failed before the result: the chat still keeps what was asked.
+    for (const [toolUseId, questions] of this.questions) {
+      this.emit({ type: 'question', toolUseId, record: questionRecord(questions) });
+    }
+    this.questions.clear();
     this.emit(event);
     turn.finish();
   }

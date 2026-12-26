@@ -1,7 +1,8 @@
 // Turns a stored transcript into the items the panel renders. Contents are never logged.
 
 import type { SDKSessionInfo, SessionMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { ConversationInfo, HistoryItem, SessionMetrics } from '../types';
+import type { ConversationInfo, HistoryItem, Question, SessionMetrics } from '../types';
+import { parseQuestions, QUESTION_TOOL, questionRecord } from './questions';
 
 /** Fields that the SDK returns but does not declare. */
 type StoredMessage = SessionMessage & {
@@ -18,6 +19,7 @@ interface Block {
   input?: Record<string, unknown>;
   tool_use_id?: string;
   is_error?: boolean;
+  content?: unknown;
 }
 
 interface ApiMessage {
@@ -76,6 +78,7 @@ function userContent(content: ApiMessage['content']): string {
 export function toHistory(messages: SessionMessage[]): HistoryItem[] {
   const items: HistoryItem[] = [];
   const tools = new Map<string, Extract<HistoryItem, { type: 'tool' }>>();
+  const questions = new Map<string, { asked: Question[]; item: Extract<HistoryItem, { type: 'question' }> }>();
   for (const entry of messages as StoredMessage[]) {
     if (!mainLoop(entry)) continue;
     const { content, model } = apiMessage(entry);
@@ -85,7 +88,14 @@ export function toHistory(messages: SessionMessage[]): HistoryItem[] {
           // Claude Code's own filler after a local command.
           if (model === '<synthetic>' && block.text === 'No response requested.') continue;
           items.push({ type: 'text', text: block.text });
-        } else if (block.type === 'tool_use' && block.id && block.name && !tools.has(block.id)) {
+        } else if (block.type === 'tool_use' && block.id && block.name && !tools.has(block.id) && !questions.has(block.id)) {
+          const asked = block.name === QUESTION_TOOL ? parseQuestions(block.input) : undefined;
+          if (asked) {
+            const item = { type: 'question' as const, toolUseId: block.id, record: questionRecord(asked) };
+            questions.set(block.id, { asked, item });
+            items.push(item);
+            continue;
+          }
           const tool = { type: 'tool' as const, toolUseId: block.id, toolName: block.name, input: block.input ?? {} };
           tools.set(block.id, tool);
           items.push(tool);
@@ -94,8 +104,12 @@ export function toHistory(messages: SessionMessage[]): HistoryItem[] {
     } else if (entry.type === 'user') {
       // Results belong to their call whatever else the entry says.
       for (const block of Array.isArray(content) ? content : []) {
-        const tool = block.type === 'tool_result' ? tools.get(block.tool_use_id ?? '') : undefined;
-        if (tool) tool.isError = block.is_error === true;
+        if (block.type !== 'tool_result') continue;
+        const isError = block.is_error === true;
+        const tool = tools.get(block.tool_use_id ?? '');
+        if (tool) tool.isError = isError;
+        const question = questions.get(block.tool_use_id ?? '');
+        if (question) question.item.record = questionRecord(question.asked, { content: block.content, isError });
       }
       if (entry.is_meta || entry.isCompactSummary) continue;
       if (entry.origin?.kind && entry.origin.kind !== 'human') continue;

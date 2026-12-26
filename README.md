@@ -14,6 +14,9 @@ The panel itself is in Polish; labels are quoted below with a translation.
 - Only the text of your message goes to Azure: no history, no files, no editor context.
 - Streaming answers with Markdown, **Stop**, a model selector (Sonnet, Opus, Haiku) and permission modes: Manual, Accept edits, Plan, Auto.
 - Approval cards for tool calls.
+- Question cards when Claude asks you something: pick options or type **Inna odpowiedź** (Other answer), then **Wyślij odpowiedź** (Send answer) or **Pomiń** (Skip).
+- Cards for MCP servers that ask for input: a form (**Wyślij** / **Odrzuć**, Send / Decline), or a web page that is opened only after **Otwórz w przeglądarce** (Open in browser). What you type is not kept in the chat.
+- A note when a model refuses, saying which model answered instead.
 - The editor selection, or the path of the open file, is passed to Claude.
 - Ctrl+click (Cmd+click) on a file reference in an answer opens the file.
 - Token and cost line under each answer, and the usage of the 5-hour limit in the toolbar.

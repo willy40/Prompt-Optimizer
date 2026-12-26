@@ -1,5 +1,14 @@
 import { isPermissionMode } from '../shared/permissionModes';
-import type { ClaudeModel, PreviewDecision, PreviewText, WebviewMessage } from '../types';
+import { MAX_FIELDS, MAX_OPTIONS, MAX_VALUE_LENGTH } from '../shared/elicitation';
+import { MAX_ANSWER_LENGTH } from '../shared/questions';
+import type {
+  ClaudeModel,
+  ElicitationDraft,
+  PreviewDecision,
+  PreviewText,
+  QuestionAnswer,
+  WebviewMessage,
+} from '../types';
 
 export function isClaudeModel(value: unknown): value is ClaudeModel {
   return value === 'sonnet' || value === 'opus' || value === 'haiku';
@@ -27,6 +36,35 @@ function parsePreviewText(value: unknown): PreviewText | undefined {
   if (!isRecord(value)) return undefined;
   const { id, text } = value;
   return typeof id === 'string' && typeof text === 'string' ? { id, text } : undefined;
+}
+
+/** The shape only; the labels are checked against the pending question. */
+function parseAnswers(value: unknown): QuestionAnswer[] | undefined {
+  if (!Array.isArray(value) || value.length > 4) return undefined;
+  const answers: QuestionAnswer[] = [];
+  for (const entry of value as unknown[]) {
+    if (!isRecord(entry)) return undefined;
+    const { selected, other, text } = entry;
+    if (!Array.isArray(selected) || selected.length > 4 || !selected.every((label) => typeof label === 'string')) {
+      return undefined;
+    }
+    if (typeof other !== 'boolean' || typeof text !== 'string' || text.length > MAX_ANSWER_LENGTH) return undefined;
+    answers.push({ selected: [...(selected as string[])], other, text });
+  }
+  return answers;
+}
+
+/** The shape only; names and values are checked against the pending form. */
+function parseDraft(value: unknown): ElicitationDraft | undefined {
+  if (!isRecord(value)) return undefined;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_FIELDS) return undefined;
+  const isText = (item: unknown) => typeof item === 'string' && item.length <= MAX_VALUE_LENGTH;
+  const valid = entries.every(
+    ([, item]) =>
+      typeof item === 'boolean' || isText(item) || (Array.isArray(item) && item.length <= MAX_OPTIONS && item.every(isText)),
+  );
+  return valid ? (Object.fromEntries(entries) as ElicitationDraft) : undefined;
 }
 
 /**
@@ -92,6 +130,21 @@ export function parseWebviewMessage(value: unknown): WebviewMessage | undefined 
       if (decision !== 'allow' && decision !== 'allow_always' && decision !== 'deny') return undefined;
       return { type: 'permission_decision', id, decision };
     }
+    case 'question_answer':
+    case 'question_draft': {
+      const answers = parseAnswers(value.answers);
+      return typeof value.id === 'string' && answers ? { type: value.type, id: value.id, answers } : undefined;
+    }
+    case 'question_skip':
+      return typeof value.id === 'string' ? { type: 'question_skip', id: value.id } : undefined;
+    case 'elicitation_submit':
+    case 'elicitation_draft': {
+      const values = parseDraft(value.values);
+      return typeof value.id === 'string' && values ? { type: value.type, id: value.id, values } : undefined;
+    }
+    case 'elicitation_open':
+    case 'elicitation_decline':
+      return typeof value.id === 'string' ? { type: value.type, id: value.id } : undefined;
     case 'set_model':
       return isClaudeModel(value.model) ? { type: 'set_model', model: value.model } : undefined;
     case 'set_permission_mode':

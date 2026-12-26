@@ -189,11 +189,39 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 - In Plan mode Claude ends with `ExitPlanMode`. Its card shows the plan as Markdown, with **Zacznij wdrażać** (allow) and **Planuj dalej** (deny).
 - Reads inside the workspace run without asking.
 - In Auto mode Claude decides itself what is safe; cards can still arrive and work the same way.
-- Every `canUseTool` call produces an approval card in the panel showing the tool name, title or description, and input (command, or file path and change).
+- Every `canUseTool` call, except a question (section 7.1), produces an approval card in the panel showing the tool name, title or description, and input (command, or file path and change).
 - Buttons: **Allow**, **Always allow** (only when the SDK supplies suggestions and does not suppress it), **Deny**. When `defaultToNo` is set, focus starts on Deny.
 - **Always allow** applies the SDK's own suggestion. For a file edit that is `acceptEdits` for the rest of the session, so later edits show no card.
 - An aborted request, a closed view or a new conversation denies all pending cards. Moving the chat between the sidebar and its window (section 3.5) does not.
 - Calls already allowed by the user's own permission rules never reach `canUseTool`, so no card appears for them.
+
+### 7.1 Questions of Claude (`AskUserQuestion`)
+
+- Claude asks through `canUseTool`, also in Accept edits, Plan and Auto (checked). Instead of the approval card the panel shows a question card, without **Always allow**.
+- Input (1-4 questions, each with `header`, 2-4 options of `label`, `description` and optional `preview`, and `multiSelect`) is untrusted and validated in the agent layer; question texts and the labels of one question must be unique. Anything else gets the generic approval card and tool row.
+- The card shows all questions one below the other: header chip, question, options as radio buttons or checkboxes (`multiSelect`), and **Inna odpowiedź** with a text field (at most 2000 characters; typing selects it). A click only selects. **Wyślij odpowiedź** (also Enter in the text field) is enabled when every question has an answer. The list scrolls inside the card; the buttons stay visible. A `preview` is shown as preformatted plain text below the options of its question, for the option last focused or selected; it does not close on blur, so that a press never moves the option under the pointer. `toolConfig.askUserQuestion.previewFormat` is `markdown`, without which Claude writes none. The first option takes the focus unless the user is typing.
+- **Answer format** (Agent SDK documentation, "Handle approvals and user input", and `AskUserQuestionOutput` in `sdk-tools.d.ts`): `{ behavior: 'allow', updatedInput: { questions, answers } }`. `answers` maps the question text to a string: the label as received, or the free text; several choices are joined with `, `, labels in the order of the options, the free text last. `annotations` and `response` are not sent. The host accepts only the question's labels and free text, one of them for a single choice.
+- **Pomiń** denies the call with a message saying that the user skipped the question and that Claude should go on or ask in the text. Stop, New Conversation, an aborted signal and closing the last view cancel it like an approval.
+- The card, with the choices made so far, is restored in a new view and in the detached window.
+- Instead of a tool row the chat keeps a record: each question with its answer, or **Pominięto pytanie**, or **Pytanie bez odpowiedzi** (cancelled, interrupted, failed). After resuming (section 3.8) it is read from the transcript: the call's input and the result text `"question"="answer"`; an answer that cannot be cut out shows **Odpowiedź niedostępna**.
+
+### 7.2 Requests of MCP servers (elicitation)
+
+- `onElicitation` is set, because without it the SDK declines every request. Schema and security rules follow the MCP specification 2025-11-25, "Elicitation". Everything in a request is untrusted.
+- Both cards name the server ("Serwer MCP „nazwa” …"), show its message and `title`, `displayName`, `description` when present, and have **Odrzuć** (`decline`). Stop, New Conversation, resuming, an aborted signal and closing the last view answer `cancel`. A request outside a turn is shown too while a view is attached; the end of a turn does not cancel it. At most 5 are pending; further ones get `cancel`.
+- **Form**: a flat object of `string` (formats `email`, `uri`, `date`, `date-time`, `minLength`, `maxLength`), `number`, `integer` (`minimum`, `maximum`), `boolean`, single choice (`enum` with optional `enumNames`, or `oneOf`/`anyOf` of `const`/`title`), multiple choice (`array` of those, `minItems`, `maxItems`), with `title`, `description`, `default` and required marks. At most 50 fields and 200 options. Anything else: the card says it cannot show the form and offers only **Odrzuć**.
+- `pattern` is not checked (a hostile expression could freeze the panel); the server validates it.
+- **Wyślij** validates in the view (message at the field) and again in the host against the pending schema (`src/shared/elicitation.ts`). The content has JSON types and known names only; empty optional fields are left out. A required checkbox that was not touched is `false`; numbers accept a decimal comma; dates are typed as text.
+- **URL**: the full URL as text with the host emphasised, a punycode warning, and that the page is the server's, not Claude's. Only `https:`, or `http:` on localhost, without credentials, backslashes, spaces, control or invisible characters; otherwise there is no open button. Nothing is fetched. **Otwórz w przeglądarce** is the only way to open it (`vscode.env.openExternal`); `accept` then means consent, not completion. `system/elicitation_complete` of a known id adds a note.
+- Values are never written to the chat log, to logs or to the saved webview state. The log keeps only that data was sent, the page opened, or the request declined or cancelled. A pending card and what was typed survive a new view (kept in host memory).
+
+### 7.3 Refusals of a model, sandbox network, plan mode
+
+- `onUserDialog` is not set and no dialog kind is declared: the payload and result of `refusal_fallback_prompt` are not documented. Claude Code then ends a refused turn, or retries on a fallback model, by its own `switchModelsOnFlag` setting.
+- `system/model_refusal_fallback` and `model_refusal_no_fallback` become a note: which model refused, which answered instead, and what to do. Unless `scope` is `local`, the model picker follows the fallback model (the note names its full id).
+- Messages named by `supersedes` or `retracted_message_uuids` are taken out of the log, both answer text and tool rows.
+- `SandboxNetworkAccess` (documented input: `host`) gets the card "Dostęp do sieci: <host>" with the buttons of section 7. A name that is not plain ASCII, or is punycode, has a warning. Any other input gets the generic card.
+- `EnterPlanMode` shows as a readable tool row, and its card (if asked) as **Tryb planowania**.
 
 ## 8. Security
 

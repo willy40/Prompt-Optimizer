@@ -11,11 +11,13 @@ import type {
   PermissionBroker,
   PermissionDecision,
   PermissionMode,
+  PermissionReply,
   PermissionRequest,
   Phase,
   PreviewDecision,
   PreviewText,
   PromptOptimizer,
+  QuestionAnswer,
   SessionMetrics,
   SlashCommandInfo,
   UsageInfo,
@@ -24,9 +26,11 @@ import type {
 import { relativeTime } from '../webview/format';
 import { cleanCommands } from './commands';
 import { contextLabel, withContext } from './editorContext';
+import { ElicitationPanel } from './elicitation';
 import { FileSearch, type FileSearchDeps } from './files';
 import { historyMessages } from './history';
 import { McpPanel } from './mcp';
+import { composeAnswers } from './questions';
 import { openFileRef, type OpenFileDeps } from './openFile';
 import { SessionsPanel } from './sessions';
 import { Transcript } from './transcript';
@@ -53,6 +57,8 @@ export interface ChatControllerDeps {
   setContextEnabled(enabled: boolean): PromiseLike<void>;
   /** The `@` picker and file references of answers. */
   files: FileSearchDeps & OpenFileDeps;
+  /** Opens a checked URL of an MCP server in the browser; false when it did not happen. */
+  openExternal?(url: string): PromiseLike<boolean>;
   /** Delay between re-reads of MCP servers that are still connecting. */
   mcpPollMs?: number;
 }
@@ -80,7 +86,9 @@ type Preview =
 
 interface PendingPermission {
   request: PermissionRequest;
-  settle(decision: PermissionDecision): void;
+  settle(reply: PermissionReply): void;
+  /** Choices in a question card, for a new view. */
+  draft?: QuestionAnswer[];
 }
 
 const NO_METRICS: SessionMetrics = {
@@ -106,7 +114,9 @@ export class ChatController {
   private readonly pending = new Map<string, PendingPermission>();
   private readonly broker: PermissionBroker = {
     request: (request, signal) => this.requestPermission(request, signal),
+    elicit: (request, signal) => this.elicitations.request(request, signal),
   };
+  private readonly elicitations: ElicitationPanel;
 
   private post: ((message: HostMessage) => void) | undefined;
   private readonly mcp: McpPanel;
@@ -167,6 +177,13 @@ export class ChatController {
       resume: (loaded, id) => this.resumeConversation(loaded, id),
       opened: () => this.continuing?.cancel(),
     });
+    this.elicitations = new ElicitationPanel({
+      post: (message) => this.send(message),
+      record: (text) => this.emit({ type: 'note', text }),
+      // Also between turns: a server can ask while it connects or works in the background.
+      available: () => !this.disposed && this.post !== undefined && !this.resetting && !this.stopping,
+      openExternal: async (url) => (await deps.openExternal?.(url)) ?? false,
+    });
     this.mcp = new McpPanel({
       session: readySession,
       post: (card) => this.send(card ? { type: 'mcp', card } : { type: 'mcp' }),
@@ -181,6 +198,7 @@ export class ChatController {
       if (this.post !== post) return;
       this.denyAll();
       this.post = undefined;
+      this.elicitations.cancelAll();
       this.mcp.pause();
     };
   }
@@ -239,6 +257,28 @@ export class ChatController {
         return this.decidePreview(parsed.id, parsed.decision);
       case 'permission_decision':
         this.decidePermission(parsed.id, parsed.decision);
+        return;
+      case 'question_answer':
+        this.answerQuestion(parsed.id, parsed.answers);
+        return;
+      case 'question_skip':
+        this.question(parsed.id)?.settle('skip');
+        return;
+      case 'question_draft': {
+        const entry = this.question(parsed.id);
+        if (entry) entry.draft = parsed.answers;
+        return;
+      }
+      case 'elicitation_submit':
+        this.elicitations.submit(parsed.id, parsed.values);
+        return;
+      case 'elicitation_draft':
+        this.elicitations.keep(parsed.id, parsed.values);
+        return;
+      case 'elicitation_open':
+        return this.elicitations.open(parsed.id);
+      case 'elicitation_decline':
+        this.elicitations.decline(parsed.id);
         return;
       case 'stop':
         return this.stop();
@@ -401,6 +441,7 @@ export class ChatController {
     this.optimizeAbort?.abort();
     this.optimizeAbort = undefined;
     this.denyAll();
+    this.elicitations.cancelAll();
     this.preview = undefined;
     this.sendStarted = false;
     this.stopping = false;
@@ -458,6 +499,7 @@ export class ChatController {
     for (const message of this.transcript.messages()) this.send(message);
     this.postPreview();
     this.postPermissions();
+    this.elicitations.restore();
     this.mcp.restore();
     this.sessions.restore();
   }
@@ -486,7 +528,9 @@ export class ChatController {
   }
 
   private postPermissions(): void {
-    for (const { request } of this.pending.values()) this.send({ type: 'permission_request', request });
+    for (const { request, draft } of this.pending.values()) {
+      this.send({ type: 'permission_request', request, ...(draft ? { draft } : {}) });
+    }
   }
 
   /** `/cost` and `/usage`: answered here, whatever the phase. */
@@ -659,6 +703,11 @@ export class ChatController {
       this.showCommands(event.commands);
       return;
     }
+    // A server's confirmation can come between turns.
+    if (event.type === 'note') {
+      if (!this.resetting) this.emit({ type: 'agent_event', event });
+      return;
+    }
     if (!this.acceptEvents) return;
     switch (event.type) {
       case 'conversation_reset':
@@ -670,6 +719,7 @@ export class ChatController {
         this.send({ type: 'conversation_reset' });
         this.postState();
         this.postPermissions();
+        this.elicitations.restore();
         return;
       case 'model_changed': {
         const model = modelFromId(event.model);
@@ -691,6 +741,7 @@ export class ChatController {
   }
 
   private async stop(): Promise<void> {
+    if (this.phase !== 'idle') this.elicitations.cancelAll();
     if (this.phase === 'optimizing' || this.phase === 'awaiting_preview') {
       this.abandonTurn();
       this.setPhase('idle');
@@ -754,7 +805,7 @@ export class ChatController {
   private requestPermission(
     request: PermissionRequest,
     signal: AbortSignal,
-  ): Promise<PermissionDecision> {
+  ): Promise<PermissionReply> {
     const unusable =
       signal.aborted ||
       this.disposed ||
@@ -767,11 +818,11 @@ export class ChatController {
 
     return new Promise((resolve) => {
       const onAbort = () => settle('deny');
-      const settle = (decision: PermissionDecision) => {
+      const settle = (reply: PermissionReply) => {
         if (!this.pending.delete(request.id)) return;
         signal.removeEventListener('abort', onAbort);
         this.send({ type: 'permission_closed', id: request.id });
-        resolve(decision);
+        resolve(reply);
       };
       signal.addEventListener('abort', onAbort, { once: true });
       this.pending.set(request.id, { request, settle });
@@ -781,9 +832,23 @@ export class ChatController {
 
   private decidePermission(id: string, decision: PermissionDecision): void {
     const entry = this.pending.get(id);
-    if (!entry) return;
+    // A question takes only its own messages.
+    if (!entry || entry.request.questions) return;
     const downgrade = decision === 'allow_always' && !entry.request.canAlwaysAllow;
     entry.settle(downgrade ? 'allow' : decision);
+  }
+
+  /** The pending request with that id, if it is a question. */
+  private question(id: string): PendingPermission | undefined {
+    const entry = this.pending.get(id);
+    return entry?.request.questions ? entry : undefined;
+  }
+
+  private answerQuestion(id: string, answers: QuestionAnswer[]): void {
+    const entry = this.question(id);
+    if (!entry) return;
+    const texts = composeAnswers(entry.request.questions!, answers);
+    if (texts) entry.settle({ answers: texts });
   }
 
   private denyAll(): void {

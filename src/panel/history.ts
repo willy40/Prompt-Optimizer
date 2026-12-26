@@ -43,6 +43,13 @@ export function historyMessages(history: HistoryItem[]): HostMessage[] {
         answering = true;
         break;
       }
+      case 'question': {
+        flush();
+        const { toolUseId, record } = item;
+        messages.push({ type: 'agent_event', event: { type: 'question', toolUseId, record } });
+        answering = true;
+        break;
+      }
       case 'interrupted':
         end('interrupted');
         break;

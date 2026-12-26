@@ -2,10 +2,13 @@ import type {
   AgentEvent,
   ClaudeModel,
   ConversationInfo,
+  Elicitation,
+  ElicitationDraft,
   McpServer,
   PermissionDecision,
   PermissionMode,
   PermissionRequest,
+  QuestionAnswer,
   SessionMetrics,
   SlashCommandInfo,
   UsageInfo,
@@ -63,7 +66,10 @@ export type HostMessage =
   | { type: 'preview'; id: string; original: string; optimized: string }
   | { type: 'optimize_failed'; id: string; original: string; error: string }
   | { type: 'agent_event'; event: AgentEvent }
-  | { type: 'permission_request'; request: PermissionRequest }
+  /** `draft` holds the choices made so far in a question card, for a new view. */
+  | { type: 'permission_request'; request: PermissionRequest; draft?: QuestionAnswer[] }
+  /** A form or URL card of an MCP server. `permission_closed` closes it too. */
+  | { type: 'elicitation_request'; request: Elicitation; draft?: ElicitationDraft; error?: string }
   | { type: 'permission_closed'; id: string }
   | { type: 'usage'; usage: UsageInfo }
   /** Answer to `/cost` or `/usage`, with the command as typed. It does not end a streaming answer. */
@@ -106,6 +112,15 @@ export type WebviewMessage =
   | { type: 'submit'; text: string }
   | { type: 'preview_decision'; id: string; decision: PreviewDecision }
   | { type: 'permission_decision'; id: string; decision: PermissionDecision }
+  /** The question card: sent, skipped, or changed (kept for a new view). */
+  | { type: 'question_answer'; id: string; answers: QuestionAnswer[] }
+  | { type: 'question_skip'; id: string }
+  | { type: 'question_draft'; id: string; answers: QuestionAnswer[] }
+  /** The cards of an MCP server: form sent or changed (kept for a new view), URL opened, declined. */
+  | { type: 'elicitation_submit'; id: string; values: ElicitationDraft }
+  | { type: 'elicitation_draft'; id: string; values: ElicitationDraft }
+  | { type: 'elicitation_open'; id: string }
+  | { type: 'elicitation_decline'; id: string }
   | { type: 'stop' }
   | { type: 'new_conversation' }
   | { type: 'refresh_usage' }

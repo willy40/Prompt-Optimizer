@@ -2,21 +2,26 @@ import { isPermissionMode, PERMISSION_MODES } from '../shared/permissionModes';
 import { isCostCommand, isMcpPanelCommand, resumeSearch } from '../shared/slash';
 import type {
   AgentEvent,
+  Elicitation,
+  ElicitationDraft,
   HostMessage,
   PermissionDecision,
   PermissionMode,
   PermissionRequest,
   Phase,
   PreviewDecision,
+  QuestionAnswer,
   SessionMetrics,
   TurnUsage,
   UsageInfo,
   WebviewMessage,
 } from '../types';
-import { cardWording, planText, toolSummary } from './format';
+import { elicitationCard } from './elicitation';
+import { cardWording, networkHost, planText, toolSummary } from './format';
 import { createMcpView } from './mcp';
 import { formatMetrics, formatTurnUsage, TURN_USAGE_TITLE } from './metrics';
 import { createPicker } from './picker';
+import { questionCard, questionRecordNode } from './question';
 import { button, el, renderMarkdown, renderSections } from './render';
 import { createSessionsView } from './sessions';
 import { formatUsage } from './usage';
@@ -67,6 +72,8 @@ let lastKeystroke = 0;
 let answer: { node: HTMLElement; text: string; scheduled: boolean } | undefined;
 /** A `/cost` card added below the running answer; the answer's usage line goes above it. */
 let interjected: HTMLElement | undefined;
+/** The answers in the log, so that replaced text can be taken back. */
+let answers: NonNullable<typeof answer>[] = [];
 const tools = new Map<string, HTMLElement>();
 const permissionCards = new Map<string, HTMLElement>();
 let previewCard: HTMLElement | undefined;
@@ -124,6 +131,7 @@ function appendText(text: string): void {
     interjected = undefined;
     answer = { node: el('div', 'message assistant'), text: '', scheduled: false };
     append(answer.node);
+    answers.push(answer);
   }
   answer.text += text;
   if (!answer.scheduled) {
@@ -151,6 +159,28 @@ function addTurnUsage(usage: TurnUsage | undefined): void {
   interjected = undefined;
 }
 
+/** Drops replaced tool rows, and the last occurrence of replaced answer text. */
+function retract(text: string, toolUseIds: string[]): void {
+  for (const id of toolUseIds) {
+    log.querySelector(`[data-tool="${CSS.escape(id)}"]`)?.remove();
+    tools.delete(id);
+  }
+  if (!text) return;
+  for (let i = answers.length - 1; i >= 0; i--) {
+    const entry = answers[i]!;
+    const at = entry.text.lastIndexOf(text);
+    if (at < 0) continue;
+    entry.text = entry.text.slice(0, at) + entry.text.slice(at + text.length);
+    if (entry.text) withScroll(() => renderMarkdown(entry.node, entry.text));
+    else {
+      entry.node.remove();
+      answers.splice(i, 1);
+      if (answer === entry) answer = undefined;
+    }
+    return;
+  }
+}
+
 function onAgentEvent(event: AgentEvent): void {
   switch (event.type) {
     case 'text_delta':
@@ -160,15 +190,31 @@ function onAgentEvent(event: AgentEvent): void {
       endAnswer();
       interjected = undefined;
       const entry = el('details', 'tool');
+      entry.dataset.tool = event.toolUseId;
       const summary = el('summary');
       summary.append(
         el('strong', undefined, event.toolName),
-        el('span', 'tool-hint', toolSummary(event.input)),
+        el('span', 'tool-hint', toolSummary(event.input, event.toolName)),
         el('span', 'tool-status', 'w toku'),
       );
       entry.append(summary, ...renderSections(event.toolName, event.input));
       tools.set(event.toolUseId, entry);
       append(entry);
+      return;
+    }
+    case 'note':
+      endAnswer();
+      append(el('div', 'note', event.text));
+      return;
+    case 'retract':
+      retract(event.text, event.toolUseIds);
+      return;
+    case 'question': {
+      endAnswer();
+      interjected = undefined;
+      const record = questionRecordNode(event.record);
+      record.dataset.tool = event.toolUseId;
+      append(record);
       return;
     }
     case 'tool_end': {
@@ -321,16 +367,26 @@ function closePermission(id: string): void {
   if (hadFocus) input.focus();
 }
 
-function showPermission(request: PermissionRequest): void {
+function showPermission(request: PermissionRequest, draft?: QuestionAnswer[]): void {
   closePermission(request.id);
+  if (request.questions) {
+    const card = questionCard(request.id, request.questions, draft, (message) => vscode.postMessage(message));
+    const focus = mayTakeFocus();
+    permissionCards.set(request.id, card);
+    cards.append(card);
+    if (focus) card.querySelector('input')?.focus();
+    return;
+  }
   const card = el('div', 'card');
   card.setAttribute('role', 'group');
   const plan = planText(request.toolName, request.input);
-  const { isPlan, heading, allow, deny: refuse } = cardWording(request.toolName);
+  const { isPlan, heading, allow, deny: refuse, text, warning } = cardWording(request.toolName, request.input);
   card.setAttribute('aria-label', heading);
   card.append(el('div', 'title', heading));
   if (request.title) card.append(el('div', 'text', request.title));
   if (request.description) card.append(el('div', 'text muted', request.description));
+  if (text) card.append(el('div', 'text', text));
+  if (warning) card.append(el('div', 'text warning', warning));
   if (plan !== undefined) {
     const body = el('div', 'plan');
     body.tabIndex = 0;
@@ -338,7 +394,7 @@ function showPermission(request: PermissionRequest): void {
     card.append(body);
   } else if (isPlan) {
     card.append(el('div', 'text muted', 'Claude nie dołączył treści planu.'));
-  } else {
+  } else if (!networkHost(request.toolName, request.input)) {
     card.append(...renderSections(request.toolName, request.input));
   }
 
@@ -359,6 +415,18 @@ function showPermission(request: PermissionRequest): void {
   permissionCards.set(request.id, card);
   cards.append(card);
   if (focus) deny.focus();
+}
+
+function showElicitation(request: Elicitation, draft?: ElicitationDraft, error?: string): void {
+  const previous = permissionCards.get(request.id);
+  const hadFocus = previous?.contains(document.activeElement) ?? false;
+  previous?.remove();
+  const card = elicitationCard(request, draft, error, (message) => vscode.postMessage(message));
+  const focus = hadFocus || (!previous && mayTakeFocus());
+  permissionCards.set(request.id, card);
+  cards.append(card);
+  // No button takes the focus by itself, so that Enter never consents to anything.
+  if (focus) card.querySelector<HTMLElement>('input, .link-url')?.focus();
 }
 
 const mcpView = createMcpView(cards, (message) => vscode.postMessage(message), () => input.focus());
@@ -399,6 +467,7 @@ function showContext(): void {
 
 function clearLog(): void {
   answer = undefined;
+  answers = [];
   interjected = undefined;
   tools.clear();
   permissionCards.clear();
@@ -455,7 +524,10 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       onAgentEvent(message.event);
       return;
     case 'permission_request':
-      showPermission(message.request);
+      showPermission(message.request, message.draft);
+      return;
+    case 'elicitation_request':
+      showElicitation(message.request, message.draft, message.error);
       return;
     case 'permission_closed':
       closePermission(message.id);

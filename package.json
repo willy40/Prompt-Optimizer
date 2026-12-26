@@ -2,7 +2,7 @@
   "name": "prompt-optimizer-claude",
   "displayName": "Claude with Prompt Optimizer",
   "description": "Claude agent panel that rewrites prompts with Azure OpenAI before sending them.",
-  "version": "0.0.17",
+  "version": "0.0.19",
   "private": true,
   "publisher": "local",
   "repository": {
