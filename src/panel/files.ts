@@ -6,7 +6,20 @@ export const MAX_RESULTS = 20;
 /** Upper bound of one listing. */
 export const MAX_FILES = 20_000;
 
-const ALWAYS_EXCLUDED = ['**/.git', '**/node_modules'];
+const ALWAYS_EXCLUDED = [
+	'**/node_modules/**', 
+	'**/.git/**', 
+	'**/Debug/**', 
+	'**/Release/**', 
+	'**/build/**', 
+	'**/*.elf', 
+	'**/*.map', 
+	'**/*.o', 
+	'**/*.bin', 
+	'**/*.hex',
+	'**/dist/**',
+	'**/out/**'
+];
 
 /**
  * Path inside the folder, with `/`; undefined outside it. On Windows the case is ignored: `findFiles`
