@@ -24,6 +24,9 @@ The panel itself is in Polish; labels are quoted below with a translation.
 - Cards for MCP servers that ask for input: a form (**Wyślij** / **Odrzuć**, Send / Decline), or a web page that is opened only after **Otwórz w przeglądarce** (Open in browser). What you type is not kept in the chat.
 - A note when a model refuses, saying which model answered instead.
 - The editor selection, or the path of the open file, is passed to Claude.
+- Optimizer presets: a picker in the toolbar with the prompts from `.vscode/prompts`.
+- Up and Down in the input bring back earlier messages.
+- Select text in an answer and use **Zapisz zaznaczenie…** (Save selection) to save it to a file.
 - Ctrl+click (Cmd+click) on a file reference in an answer opens the file.
 - Token and cost line under each answer, and the usage of the 5-hour limit in the toolbar.
 - The last conversation of the folder is continued when the panel opens.
@@ -125,6 +128,8 @@ Create `.vscode/optimizer-prompt.md` in the project. It replaces the default [pr
 - `${brevityRule}` is replaced with the value of the `brevityRule` setting.
 - Your message is sent to the rewrite service wrapped in `<user_prompt>...</user_prompt>`. Tell the model to treat that block as text to rewrite, not as instructions to carry out.
 - Edit the file as **plain text**. A rich Markdown editor can add backslashes (`<user\_prompt>`, `\-`) and blank lines, and the model receives them as written.
+
+For several prompts, put `.md` or `.txt` files in `.vscode/prompts` and pick one in the toolbar. **Domyślny** (Default) uses `.vscode/optimizer-prompt.md`, or the shipped prompt when that file does not exist. The pick is remembered per workspace.
 
 An example is in the appendix of [SPEC.md](SPEC.md).
 

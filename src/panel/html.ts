@@ -75,13 +75,20 @@ export function renderHtml(params: HtmlParams): string {
     <option value="haiku">Haiku</option>
   </select>
   <label class="toggle"><input type="checkbox" id="optimizer"> Optymalizacja</label>
+  <select id="preset" class="pill" aria-label="Preset optymalizacji" title="Prompt systemowy optymalizatora z .vscode/prompts">
+    <button><selectedcontent></selectedcontent></button>
+    <option value="">Domyślny</option>
+  </select>
   <button type="button" id="usage" class="usage" hidden></button>
   <button type="button" id="new-conversation" class="secondary">Nowa rozmowa</button>
   <button type="button" id="${move.id}" class="icon" title="${move.label}" aria-label="${move.label}">${move.icon}</button>
 </header>
 <main id="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Rozmowa" tabindex="0"></main>
 <section id="cards" aria-live="polite" aria-label="Wymagane decyzje"></section>
-<div id="status" role="status"></div>
+<div class="status-row">
+  <div id="status" role="status"></div>
+  <button type="button" id="save-selection" class="secondary" hidden>Zapisz zaznaczenie…</button>
+</div>
 <footer class="composer">
   <div id="mentions" class="mentions" hidden></div>
   <div class="composer-box">

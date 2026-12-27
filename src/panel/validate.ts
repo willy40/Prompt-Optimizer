@@ -77,6 +77,8 @@ export function isLocalPath(path: unknown): path is string {
   return !path.replace(/^[A-Za-z]:(?=[\\/])/, '').includes(':');
 }
 
+const MAX_SAVED_LENGTH = 2_000_000;
+
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 /** Returns a clean copy of a well-formed webview message, otherwise undefined. */
@@ -99,6 +101,7 @@ export function parseWebviewMessage(value: unknown): WebviewMessage | undefined 
     case 'commands_request':
     case 'mcp_refresh':
     case 'mcp_close':
+    case 'presets_request':
     case 'sessions_refresh':
     case 'sessions_close':
       return { type: value.type };
@@ -161,6 +164,17 @@ export function parseWebviewMessage(value: unknown): WebviewMessage | undefined 
       return isCount(id) && typeof query === 'string' && query.length <= 1000 && typeof fresh === 'boolean'
         ? { type: 'file_search', id, query, fresh }
         : undefined;
+    }
+    case 'save_selection': {
+      const { text } = value;
+      return typeof text === 'string' && text.trim() && text.length <= MAX_SAVED_LENGTH
+        ? { type: 'save_selection', text }
+        : undefined;
+    }
+    case 'set_preset': {
+      const { name } = value;
+      if (name === undefined) return { type: 'set_preset' };
+      return typeof name === 'string' && name && name.length <= 255 ? { type: 'set_preset', name } : undefined;
     }
     case 'open_file': {
       const { path, line, endLine } = value;

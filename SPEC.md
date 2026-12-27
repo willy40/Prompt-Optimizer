@@ -145,6 +145,25 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - Limit: a preview tab, or any active editor while something else is unsaved, is opened again too, and if it had the keyboard focus it loses it (a click brings it back).
 - Not checked: unsaved documents, deleted or unreadable files, files over 2,000,000 bytes, notebooks and custom editors. A change that no tool of the chat caused (a background command finishing later) shows only after the next tool or turn, or as VS Code notices it.
 
+### 3.13 Input history
+
+- Up in an empty input, or with the caret at its very start, shows the previous message as it was typed, before the rewrite; further Up and Down move through the messages. Down past the newest one brings back the unsent draft. Changing a shown message ends the browsing.
+- Elsewhere in the text the arrows move the caret as usual. An open list of section 3.6 or 3.9 has the arrows first, and showing a message does not open one.
+- The entries are the user messages of the chat log, at most 200, without direct repetitions. They come back with the log in a new view and are empty after New Conversation. A conversation loaded from its transcript (sections 3.8 and 3.10) only knows the text that was sent to Claude.
+
+### 3.14 Saving selected text
+
+- A selection inside one answer shows **Zapisz zaznaczenie…**. It opens the save dialog in the first workspace folder; the user names the file, and the dialog asks before overwriting.
+- The file is UTF-8 and holds the text as displayed, without Markdown marks. At most 2,000,000 characters.
+
+### 3.15 Optimizer presets
+
+- The toolbar picker offers **Domyślny** (Default: `systemPromptPath`, else the shipped prompt, section 5) and every `.md` and `.txt` file directly in `.vscode/prompts` of the first workspace folder. Labels leave out the extension unless two would be the same.
+- The folder is read when the view opens and when the picker is about to open; there is no file watcher, because some mounts report no events.
+- The pick is kept per workspace in `workspaceState` and used from the next rewrite. `${brevityRule}` is replaced as in the default prompt.
+- A picked file that is missing, empty or unreadable at the rewrite is an error of section 3 step 7, never a silent use of another prompt. When it is missing from a newly read list, the picker returns to **Domyślny**.
+- The host accepts only names it finds in the folder. The picker is disabled while optimization is off.
+
 ## 4. Rewrite request
 
 "Azure" elsewhere in this document means the configured rewrite service.
@@ -177,7 +196,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - API key: stored in `SecretStorage`; falls back to `OPENAI_API_KEY`, the same for every address. The old names `OPENAI_KEY`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` are not read.
 - Commands: **Set OPENAI_API_KEY**, **Clear OPENAI_API_KEY**, **New Conversation**.
 - `brevityRule` has an effect only when the prompt file contains `${brevityRule}`; the shipped default prompt does not.
-- System prompt: read from `systemPromptPath` in the workspace; if the file is missing, `prompts/default-optimizer-prompt.md` from the extension is used. `${brevityRule}` is replaced in either, where it occurs.
+- System prompt, unless a preset is picked (section 3.15): read from `systemPromptPath` in the workspace; if the file is missing, `prompts/default-optimizer-prompt.md` from the extension is used. `${brevityRule}` is replaced in either, where it occurs.
 
 ## 6. Claude agent
 

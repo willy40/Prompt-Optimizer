@@ -12,6 +12,8 @@ export interface OptimizerConfig {
   brevityRule: string;
   /** Workspace-relative. */
   systemPromptPath: string;
+  /** File name in `.vscode/prompts`; absent means the default behaviour. */
+  preset?: string;
   /** Setting value, may be empty. */
   endpoint: string;
   deployment: string;
@@ -61,6 +63,7 @@ export function createPromptOptimizer(deps: OptimizerDeps): PromptOptimizer {
     called(target);
     try {
       const systemPrompt = await loadSystemPrompt({
+        preset: config.preset,
         systemPromptPath: config.systemPromptPath,
         workspaceRoot: deps.getWorkspaceRoot(),
         defaultPromptPath: deps.defaultPromptPath,

@@ -16,3 +16,9 @@ export interface AzureKeyStore {
   set(key: string): Promise<void>;
   clear(): Promise<void>;
 }
+
+/** System prompts of the workspace, one file each in `.vscode/prompts`. */
+export interface PromptPresets {
+  /** File names with extension, sorted. Never rejects: no folder or an unreadable one gives an empty list. */
+  list(): Promise<string[]>;
+}

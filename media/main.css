@@ -37,7 +37,6 @@ body {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-right: auto;
 }
 
 select,
@@ -58,6 +57,21 @@ select.pill {
   max-width: 100%;
   border-radius: var(--radius-pill);
   cursor: pointer;
+}
+
+/* Long file names are cut, and the rest of the toolbar stays on the right. */
+#preset {
+  min-width: 0;
+  max-width: min(12em, 100%);
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#preset:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Replaces the square native popup with one in the theme's colours. */
@@ -145,6 +159,17 @@ select.pill {
     display: block;
     color: var(--vscode-descriptionForeground);
     font-size: 0.85em;
+  }
+
+  /* The label shrinks, not the arrow. */
+  #preset::picker-icon {
+    flex-shrink: 0;
+  }
+
+  #preset selectedcontent {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* The closed button shows the label only. */
@@ -273,9 +298,31 @@ button:disabled {
   flex-shrink: 0;
 }
 
-#status {
+/* As high with the button as without it, so that selecting text never moves the log. */
+.status-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: calc(1.5em + 4px);
   padding: 0 8px;
+}
+
+#status {
+  min-width: 0;
+  overflow: hidden;
   color: var(--vscode-descriptionForeground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#save-selection {
+  flex: none;
+  margin-left: auto;
+  padding: 0 8px;
+  font-size: 0.85em;
+  line-height: 1.5;
 }
 
 .composer {

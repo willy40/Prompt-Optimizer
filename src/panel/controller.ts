@@ -31,6 +31,7 @@ import { ElicitationPanel } from './elicitation';
 import { FileSearch, type FileSearchDeps } from './files';
 import { historyMessages } from './history';
 import { McpPanel } from './mcp';
+import { Presets, type PresetDeps } from './presets';
 import { composeAnswers } from './questions';
 import { openFileRef, type OpenFileDeps } from './openFile';
 import { SessionsPanel } from './sessions';
@@ -68,6 +69,10 @@ export interface ChatControllerDeps {
   diff?: DiffDeps;
   /** A tool or a turn has ended, so files may differ from what the editors show. */
   filesChanged?(): void;
+  /** Asks for a file and writes the text there; reports its own failures. */
+  saveText?(text: string): PromiseLike<void>;
+  /** The optimizer presets of the workspace and the remembered pick. */
+  presets?: PresetDeps;
   /** Delay between re-reads of MCP servers that are still connecting. */
   mcpPollMs?: number;
 }
@@ -132,6 +137,9 @@ export class ChatController {
   private readonly mcp: McpPanel;
   private readonly sessions: SessionsPanel;
   private readonly fileSearch: FileSearch;
+  private readonly presets: Presets | undefined;
+  /** A save dialog is open. */
+  private saving = false;
   private session: AgentSession | undefined;
   private unsubscribe: (() => void) | undefined;
   private phase: Phase = 'idle';
@@ -177,6 +185,7 @@ export class ChatController {
     this.model = deps.initialModel;
     this.mode = this.userMode = deps.initialMode ?? 'default';
     this.fileSearch = new FileSearch(deps.files);
+    this.presets = deps.presets && new Presets(deps.presets, (message) => this.send(message));
     this.diffs = new PermissionDiffs(deps.diff, (message) => this.send(message));
     const readySession = async () => {
       if (this.resetting) await this.resetting;
@@ -224,6 +233,7 @@ export class ChatController {
       case 'ready':
         this.draft ??= parsed.draft;
         this.restore();
+        void this.presets?.refresh();
         // The load refreshes both itself, so that Claude is not started twice.
         if (this.continueLast()) return;
         void this.refreshUsage();
@@ -245,6 +255,12 @@ export class ChatController {
       }
       case 'open_file':
         return openFileRef(this.deps.files, parsed);
+      case 'save_selection':
+        return this.saveSelection(parsed.text);
+      case 'presets_request':
+        return this.presets?.refresh();
+      case 'set_preset':
+        return this.presets?.pick(parsed.name);
       case 'mcp_toggle':
         return this.mcp.toggle(parsed.name, parsed.enabled);
       case 'mcp_reconnect':
@@ -548,6 +564,18 @@ export class ChatController {
       this.send({ type: 'permission_request', request, ...(draft ? { draft } : {}) });
     }
     this.diffs.restore();
+  }
+
+  private async saveSelection(text: string): Promise<void> {
+    if (this.saving) return;
+    this.saving = true;
+    try {
+      await this.deps.saveText?.(text);
+    } catch {
+      // Nothing for the log: a message there would cut a streaming answer in two.
+    } finally {
+      this.saving = false;
+    }
   }
 
   /** `/cost` and `/usage`: answered here, whatever the phase. */

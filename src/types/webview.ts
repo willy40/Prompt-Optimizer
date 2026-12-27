@@ -93,7 +93,9 @@ export type HostMessage =
   /** Claude's slash commands for the suggestions; replaces the earlier list. */
   | { type: 'commands'; commands: SlashCommandInfo[] }
   /** Answer to `file_search` with the same `id`: paths relative to the workspace, with `/`. */
-  | { type: 'file_results'; id: number; files: string[] };
+  | { type: 'file_results'; id: number; files: string[] }
+  /** The optimizer presets of the workspace; replaces the earlier list. Absent `selected` is the default one. */
+  | { type: 'presets'; names: string[]; selected?: string };
 
 export type PreviewDecision =
   /** `text` is the rewritten prompt, possibly edited by the user. */
@@ -145,4 +147,10 @@ export type WebviewMessage =
   /** The command suggestions have just opened, so the list is read again. */
   | { type: 'commands_request' }
   /** A file reference of an answer. The path is untrusted model output. */
-  | { type: 'open_file'; path: string; line?: number; endLine?: number };
+  | { type: 'open_file'; path: string; line?: number; endLine?: number }
+  /** Text selected in an answer, to be saved in a file the user names. */
+  | { type: 'save_selection'; text: string }
+  /** The preset picker is about to open, so the folder is read again. */
+  | { type: 'presets_request' }
+  /** Absent `name` picks the default preset. */
+  | { type: 'set_preset'; name?: string };

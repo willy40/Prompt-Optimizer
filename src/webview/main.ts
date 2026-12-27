@@ -18,11 +18,14 @@ import type {
 } from '../types';
 import { elicitationCard } from './elicitation';
 import { cardWording, networkHost, planText, toolSummary } from './format';
+import { historyKey, InputHistory, type Direction } from './inputHistory';
 import { createMcpView } from './mcp';
 import { formatMetrics, formatTurnUsage, TURN_USAGE_TITLE } from './metrics';
 import { createPicker } from './picker';
+import { presetOptions } from './presetPicker';
 import { questionCard, questionRecordNode } from './question';
 import { button, el, renderMarkdown, renderSections } from './render';
+import { answerSelection } from './selection';
 import { createSessionsView } from './sessions';
 import { formatUsage } from './usage';
 
@@ -56,6 +59,9 @@ const modeSelect = byId<HTMLSelectElement>('permission-mode');
 const optimizerToggle = byId<HTMLInputElement>('optimizer');
 const usageButton = byId<HTMLButtonElement>('usage');
 const contextButton = byId<HTMLButtonElement>('context');
+const presetSelect = byId<HTMLSelectElement>('preset');
+const saveSelectionButton = byId<HTMLButtonElement>('save-selection');
+const inputHistory = new InputHistory();
 const picker = createPicker(
   input,
   byId('mentions'),
@@ -69,6 +75,8 @@ let editorContext: string | undefined;
 let saved: SavedState = vscode.getState() ?? {};
 let lastSubmitted = '';
 let lastKeystroke = 0;
+/** The names the preset picker was built from. */
+let presets = '[]';
 let answer: { node: HTMLElement; text: string; scheduled: boolean } | undefined;
 /** A `/cost` card added below the running answer; the answer's usage line goes above it. */
 let interjected: HTMLElement | undefined;
@@ -89,6 +97,7 @@ function save(patch: SavedState): void {
 /** The host's copy wins: this view's saved state can be from before the chat moved. */
 function takeDraft(draft: string, preview?: { id: string; text: string }): void {
   picker.close();
+  inputHistory.reset();
   input.value = draft;
   saved = { draft, ...(preview ? { previewId: preview.id, previewText: preview.text } : {}) };
   vscode.setState(saved);
@@ -99,6 +108,31 @@ function withScroll(change: () => void): void {
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
   change();
   if (atBottom) log.scrollTop = log.scrollHeight;
+  // Rebuilding an answer can drop the selection without an event.
+  showSaveSelection();
+}
+
+function selectedAnswer(): string | undefined {
+  const selection = document.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return undefined;
+  const range = selection.getRangeAt(0);
+  return answerSelection(
+    { start: range.startContainer, end: range.endContainer, text: selection.toString() },
+    (node: Node) => {
+      const element = node instanceof Element ? node : node.parentElement;
+      const found = element?.closest('.message.assistant');
+      return found && log.contains(found) ? found : null;
+    },
+    (found) => {
+      const rest = range.cloneRange();
+      rest.setStartAfter(found);
+      return !rest.toString().trim();
+    },
+  );
+}
+
+function showSaveSelection(): void {
+  saveSelectionButton.hidden = selectedAnswer() === undefined;
 }
 
 function append(node: HTMLElement): void {
@@ -280,6 +314,7 @@ function removePreview(): void {
 
 function restoreInput(text: string): void {
   picker.close();
+  inputHistory.reset();
   input.value = input.value ? `${text}\n${input.value}` : text;
   save({ draft: input.value });
   input.focus();
@@ -484,6 +519,43 @@ function showContext(): void {
     : 'Claude nie dostanie nic z edytora. Kliknij, aby włączyć.';
 }
 
+/** A step through the sent messages. False when the arrow keeps its usual effect. */
+function browseHistory(direction: Direction): boolean {
+  const step = inputHistory.move(direction, input.value, input.selectionStart, input.selectionEnd);
+  if (!step) return false;
+  if (step === 'stay') return true;
+  // Setting the value fires no `input`, so the suggestions stay closed.
+  picker.close();
+  input.value = step.text;
+  input.setSelectionRange(step.caret, step.caret);
+  input.scrollTop = direction === 'up' ? 0 : input.scrollHeight;
+  save({ draft: input.value });
+  return true;
+}
+
+function showPresets(names: string[], selected = ''): void {
+  const key = JSON.stringify(names);
+  // In an open popup an option has the focus, which goes with it.
+  const inPopup = document.activeElement instanceof HTMLOptionElement && presetSelect.contains(document.activeElement);
+  // Left alone when unchanged, so that an open popup does not flicker.
+  if (key !== presets) {
+    presets = key;
+    for (const node of presetSelect.querySelectorAll('option')) node.remove();
+    for (const { value, label } of presetOptions(names)) {
+      const node = el('option', undefined, label);
+      node.value = value;
+      presetSelect.append(node);
+    }
+  }
+  const value = names.includes(selected) ? selected : '';
+  if (presetSelect.value !== value || !presetSelect.selectedOptions.length) presetSelect.value = value;
+  if (inPopup && !presetSelect.contains(document.activeElement)) presetSelect.selectedOptions[0]?.focus();
+}
+
+function lockPresets(): void {
+  presetSelect.disabled = !optimizerToggle.checked;
+}
+
 function clearLog(): void {
   answer = undefined;
   answers = [];
@@ -495,6 +567,7 @@ function clearLog(): void {
   sessionsView.show(undefined);
   log.replaceChildren();
   cards.replaceChildren();
+  showSaveSelection();
 }
 
 function submit(): void {
@@ -503,6 +576,7 @@ function submit(): void {
   // Answered with a card in any phase, so the phase does not change.
   if (isMcpPanelCommand(text) || isCostCommand(text) || resumeSearch(text) !== undefined) {
     input.value = '';
+    inputHistory.reset();
     save({ draft: '' });
     vscode.postMessage({ type: 'submit', text });
     return;
@@ -512,6 +586,7 @@ function submit(): void {
   phase = 'optimizing';
   lastSubmitted = text;
   input.value = '';
+  inputHistory.reset();
   save({ draft: '' });
   updateControls();
   vscode.postMessage({ type: 'submit', text });
@@ -525,12 +600,14 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       modelSelect.value = message.state.model;
       showMode(message.state.permissionMode);
       optimizerToggle.checked = message.state.optimizerEnabled;
+      lockPresets();
       contextEnabled = message.state.contextEnabled;
       showContext();
       if (phase !== 'awaiting_preview') removePreview();
       updateControls();
       return;
     case 'user_message':
+      inputHistory.add(message.original ?? message.sent);
       addUserMessage(message.sent, message.original, message.context);
       return;
     case 'preview':
@@ -575,7 +652,11 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       append(el('div', 'note', message.text));
       return;
     case 'conversation_reset':
+      inputHistory.clear();
       clearLog();
+      return;
+    case 'presets':
+      showPresets(message.names, message.selected);
       return;
     case 'file_results':
       picker.results(message.id, message.files);
@@ -593,12 +674,20 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
 input.addEventListener('keydown', (event) => {
   lastKeystroke = Date.now();
   if (picker.keydown(event)) return;
+  const direction = historyKey(event);
+  if (direction) {
+    if (browseHistory(direction)) event.preventDefault();
+    return;
+  }
   // keyCode 229 covers the Enter that ends IME composition.
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
   event.preventDefault();
   submit();
 });
-input.addEventListener('input', () => save({ draft: input.value }));
+input.addEventListener('input', () => {
+  inputHistory.reset();
+  save({ draft: input.value });
+});
 
 submitButton.addEventListener('click', () => {
   if (phase === 'idle') {
@@ -620,7 +709,25 @@ modeSelect.addEventListener('change', () => {
   if (isPermissionMode(mode)) vscode.postMessage({ type: 'set_permission_mode', mode });
 });
 optimizerToggle.addEventListener('change', () => {
+  lockPresets();
   vscode.postMessage({ type: 'set_optimizer_enabled', enabled: optimizerToggle.checked });
+});
+presetSelect.addEventListener('change', () => {
+  const name = presetSelect.value;
+  vscode.postMessage({ type: 'set_preset', ...(name ? { name } : {}) });
+});
+// Read again just before the list can open, as files come and go.
+for (const type of ['pointerenter', 'focus']) {
+  presetSelect.addEventListener(type, () => vscode.postMessage({ type: 'presets_request' }));
+}
+document.addEventListener('selectionchange', showSaveSelection);
+// Pressing the button must not clear the selection.
+saveSelectionButton.addEventListener('mousedown', (event) => event.preventDefault());
+saveSelectionButton.addEventListener('click', () => {
+  // Read at the click, so that a selection that is gone is never sent.
+  const text = selectedAnswer();
+  if (text !== undefined) vscode.postMessage({ type: 'save_selection', text });
+  showSaveSelection();
 });
 contextButton.addEventListener('click', () => {
   vscode.postMessage({ type: 'set_context_enabled', enabled: !contextEnabled });

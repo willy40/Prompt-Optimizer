@@ -1,7 +1,7 @@
 import { accessSync, chmodSync, constants } from 'node:fs';
 import * as vscode from 'vscode';
 import { createAgentSession } from './agent';
-import { createAzureKeyStore, createPromptOptimizer } from './optimizer';
+import { createAzureKeyStore, createPromptOptimizer, createPromptPresets } from './optimizer';
 import type { OptimizerConfig } from './optimizer';
 import {
   ChatController,
@@ -15,6 +15,7 @@ import {
   isFile,
   isProposalTab,
   pickEditorContext,
+  saveTextAs,
   windowDeps,
 } from './panel';
 import { isPermissionMode } from './shared/permissionModes';
@@ -26,11 +27,14 @@ const VIEW_ID = 'promptOptimizer.chat';
 const LAST_CONVERSATION = 'lastConversation';
 const LAST_MODEL = 'lastModel';
 const LAST_PERMISSION_MODE = 'lastPermissionMode';
+const LAST_PRESET = 'lastPreset';
 
 export function activate(context: vscode.ExtensionContext): void {
   const keyStore = createAzureKeyStore(context.secrets);
+  const selectedPreset = () => context.workspaceState.get<string>(LAST_PRESET);
+  const promptPresets = createPromptPresets({ getWorkspaceRoot: workspaceRoot });
   const optimizer = createPromptOptimizer({
-    getConfig: readOptimizerConfig,
+    getConfig: () => ({ ...readOptimizerConfig(), preset: selectedPreset() }),
     keyStore,
     getWorkspaceRoot: workspaceRoot,
     defaultPromptPath: context.asAbsolutePath('prompts/default-optimizer-prompt.md'),
@@ -67,6 +71,12 @@ export function activate(context: vscode.ExtensionContext): void {
     getContextEnabled: () => config().get('includeEditorContext', true),
     setContextEnabled: (enabled) => updateSetting('includeEditorContext', enabled),
     files: editorFiles(),
+    saveText: saveTextAs,
+    presets: {
+      list: () => promptPresets.list(),
+      selected: selectedPreset,
+      select: (name) => void context.workspaceState.update(LAST_PRESET, name),
+    },
     diff: diffs.deps,
     filesChanged: () => void refreshEditors(),
     // `openExternal` also takes a string and then opens it as written; a `Uri` would re-encode the query.
