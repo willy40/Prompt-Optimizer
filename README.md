@@ -18,7 +18,7 @@ The panel itself is in Polish; labels are quoted below with a translation.
 
 - Preview of the original and the rewritten text: **Wyślij** (Send, the text is editable first), **Wyślij oryginał** (Send original), **Anuluj** (Cancel). With `autoSend` on there is no preview.
 - Only the text of your message goes to the rewrite service: no history, no files, no editor context.
-- Streaming answers with Markdown, **Stop**, a model selector (Sonnet, Opus, Haiku) and permission modes: Manual, Accept edits, Plan, Auto.
+- Streaming answers with Markdown, **Stop**, a model selector (Sonnet, Opus, Haiku) and permission modes: Manual, Accept edits, Plan, Auto. The last picked model and mode are remembered per workspace.
 - Approval cards for tool calls. For a file change, **Pokaż diff** (Show diff) opens it as a read-only diff in the editor before you decide; the diff closes by itself afterwards. There is no button when the change cannot be shown exactly (the card says why).
 - Question cards when Claude asks you something: pick options or type **Inna odpowiedź** (Other answer), then **Wyślij odpowiedź** (Send answer) or **Pomiń** (Skip).
 - Cards for MCP servers that ask for input: a form (**Wyślij** / **Odrzuć**, Send / Decline), or a web page that is opened only after **Otwórz w przeglądarce** (Open in browser). What you type is not kept in the chat.
@@ -94,7 +94,7 @@ All names start with `promptOptimizer.`, for example `promptOptimizer.enabled`.
 | `azure.endpoint` | Gemini, see below | Full chat completions URL. |
 | `azure.deployment` | `gemini-3.5-flash-lite` | Model name (Gemini) or deployment name (Azure OpenAI). |
 | `azure.timeoutMs` | `15000` | Rewrite request timeout in milliseconds. |
-| `claude.model` | `sonnet` | Default Claude model: `sonnet`, `opus` or `haiku`. |
+| `claude.model` | `sonnet` | Claude model until one is picked in the panel: `sonnet`, `opus` or `haiku`. |
 | `continueLastConversation` | `true` | Continue the last conversation of the folder when the panel opens. |
 | `includeEditorContext` | `true` | Pass the editor selection or open file path to Claude, never to the rewrite service. |
 | `autoOpenDiff` | `false` | Open the diff of a file change when its approval card appears. |

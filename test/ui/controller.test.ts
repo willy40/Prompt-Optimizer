@@ -101,13 +101,14 @@ class FakeSession implements AgentSession {
   }
 }
 
-function setup(options: { autoSend?: boolean; createError?: string } = {}) {
+function setup(options: { autoSend?: boolean; createError?: string; initialMode?: PermissionMode } = {}) {
   const session = new FakeSession();
   const calls: { prompt: string; signal: AbortSignal; result: ReturnType<typeof deferred<OptimizeOutcome>> }[] = [];
   let broker!: PermissionBroker;
   let enabled = true;
   const created: ClaudeModel[] = [];
   const createdModes: PermissionMode[] = [];
+  const remembered = { models: [] as ClaudeModel[], modes: [] as PermissionMode[] };
   const config = { createError: options.createError };
   const editor: { context?: EditorContext; enabled: boolean } = { enabled: true };
   const controller = new ChatController({
@@ -127,6 +128,9 @@ function setup(options: { autoSend?: boolean; createError?: string } = {}) {
       return session;
     },
     initialModel: 'sonnet',
+    initialMode: options.initialMode,
+    rememberModel: (model) => void remembered.models.push(model),
+    rememberMode: (mode) => void remembered.modes.push(mode),
     getAutoSend: () => options.autoSend ?? false,
     getOptimizerEnabled: () => enabled,
     setOptimizerEnabled: async (value) => {
@@ -170,7 +174,7 @@ function setup(options: { autoSend?: boolean; createError?: string } = {}) {
   };
 
   return {
-    controller, session, calls, messages, created, createdModes, mode, config, editor, detach,
+    controller, session, calls, messages, created, createdModes, remembered, mode, config, editor, detach,
     send, of, phase, events, optimizeWith, running, decide, ask,
   };
 }
@@ -509,6 +513,73 @@ describe('permission mode', () => {
     }
     assert.deepEqual(t.session.modes, []);
     assert.equal(t.mode(), 'default');
+  });
+});
+
+describe('remembered picks', () => {
+  const pick = (mode: PermissionMode): WebviewMessage => ({ type: 'set_permission_mode', mode });
+
+  it('starts in the initial mode and keeps it for a new conversation', async () => {
+    const t = setup({ initialMode: 'plan' });
+    await t.send({ type: 'ready' });
+    assert.equal(t.mode(), 'plan');
+    await t.running();
+    assert.deepEqual(t.createdModes, ['plan']);
+    t.session.emit({ type: 'permission_mode_changed', mode: 'acceptEdits' });
+    t.session.end();
+    await t.controller.newConversation();
+    assert.equal(t.mode(), 'plan');
+    assert.deepEqual(t.remembered.modes, []);
+  });
+
+  it('remembers picks of model and mode, before and with a session', async () => {
+    const t = setup();
+    await t.send({ type: 'set_model', model: 'opus' });
+    await t.send(pick('plan'));
+    await t.running();
+    await t.send({ type: 'set_model', model: 'haiku' });
+    await t.send(pick('auto'));
+    assert.deepEqual(t.remembered, { models: ['opus', 'haiku'], modes: ['plan', 'auto'] });
+  });
+
+  it('does not remember a refused model or mode', async () => {
+    const t = setup();
+    await t.running();
+    const refuse = async (): Promise<never> => {
+      throw new Error('not available');
+    };
+    t.session.setModel = refuse;
+    t.session.answerMode = refuse;
+    await t.send({ type: 'set_model', model: 'opus' });
+    await t.send(pick('auto'));
+    assert.deepEqual(t.remembered, { models: [], modes: [] });
+  });
+
+  it('does not let a slower, older pick overwrite a newer one', async () => {
+    const t = setup();
+    await t.running();
+    const slow = deferred();
+    t.session.setModel = (model) => (model === 'opus' ? slow.promise : Promise.resolve());
+    const older = t.send({ type: 'set_model', model: 'opus' });
+    await t.send({ type: 'set_model', model: 'haiku' });
+    slow.resolve();
+    await older;
+    assert.deepEqual(t.remembered.models, ['haiku']);
+  });
+
+  it('remembers model_changed only in a /model turn', async () => {
+    const t = setup();
+    await t.running();
+    t.session.emit({ type: 'model_changed', model: 'claude-haiku-4-5' });
+    t.session.end();
+    assert.deepEqual(t.remembered.models, []);
+    await t.optimizeWith('/model opus', { kind: 'skipped', reason: 'slash' });
+    t.session.emit({ type: 'model_changed', model: 'claude-opus-5-5' });
+    t.session.end();
+    assert.deepEqual(t.remembered.models, ['opus']);
+    // Between turns it is Claude's own switch.
+    t.session.emit({ type: 'model_changed', model: 'claude-sonnet-5' });
+    assert.deepEqual(t.remembered.models, ['opus']);
   });
 });
 

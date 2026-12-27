@@ -184,7 +184,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - `cwd` is the first workspace folder.
 - Loads user, project and local settings (`CLAUDE.md`, skills, MCP servers, permission rules), with the `claude_code` system prompt preset, plus one appended sentence asking for file references as `relative/path.ext:line` (section 3.7).
 - Partial messages are enabled for streaming.
-- Model selector in the panel: Sonnet (default), Opus, Haiku.
+- Model selector in the panel: Sonnet (default), Opus, Haiku. The last pick (also by `/model`) is kept per workspace in `workspaceState`; first start uses `claude.model`. Refusal fallbacks and other switches by Claude are not remembered.
 - The input area is one rounded box with the text field and a row holding the permission mode, the editor context and Send. Corners use the radius variables in `media/main.css`.
 - The model and permission mode pickers use the customizable `select` (`appearance: base-select`), so their popups are rounded and use the theme colours. The mode popup opens upwards and shows a short description of each mode.
 - The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `OPENAI_API_KEY`, `OPENAI_ENDPOINT` and the old names `OPENAI_KEY`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
@@ -197,7 +197,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 
 ## 7. Permissions and approval cards
 
-- Every VS Code window starts in Manual (`permissionMode: default`), whatever the user's settings say. The mode is not stored in any setting.
+- A window starts in the mode the user picked last in the workspace (kept in `workspaceState`); first start is Manual (`permissionMode: default`), whatever the user's settings say. Claude's own switches are not remembered.
 - The picker next to the input offers Manual (`default`), Accept edits (`acceptEdits`), Plan (`plan`) and Auto (`auto`), never `bypassPermissions` or `dontAsk`. It works while idle and while Claude is running.
 - Before the connection exists the mode is stored and passed to `query()`; with a live connection `setPermissionMode` is called and the mode it resolves with is shown. When it is refused, the old mode stays and an error is shown.
 - Claude changes the mode itself (**Always allow** on an edit, entering or leaving plan mode). The picker follows the `permissionMode` of `status` and `init` messages; an `init` older than the user's last pick is ignored. A mode outside the four is switched back to `default`.

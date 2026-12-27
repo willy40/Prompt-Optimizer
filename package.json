@@ -2,7 +2,7 @@
   "name": "prompt-optimizer-claude",
   "displayName": "Claude with Prompt Optimizer",
   "description": "Claude agent panel that rewrites prompts with Gemini or Azure OpenAI before sending them.",
-  "version": "0.0.23",
+  "version": "0.0.24",
   "private": true,
   "publisher": "local",
   "repository": {
@@ -112,7 +112,7 @@
             "haiku"
           ],
           "default": "sonnet",
-          "description": "Default Claude model."
+          "description": "Claude model used until one is picked in the panel."
         },
         "promptOptimizer.continueLastConversation": {
           "type": "boolean",

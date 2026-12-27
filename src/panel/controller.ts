@@ -50,6 +50,10 @@ export interface ChatControllerDeps {
   /** Continuing the last conversation at startup (SPEC 3.10). */
   lastConversation?: LastConversation;
   initialModel: ClaudeModel;
+  initialMode?: PermissionMode;
+  /** The user's own picks, for the next start. */
+  rememberModel?(model: ClaudeModel): void;
+  rememberMode?(mode: PermissionMode): void;
   getAutoSend(): boolean;
   getOptimizerEnabled(): boolean;
   setOptimizerEnabled(enabled: boolean): PromiseLike<void>;
@@ -132,10 +136,10 @@ export class ChatController {
   private unsubscribe: (() => void) | undefined;
   private phase: Phase = 'idle';
   private model: ClaudeModel;
-  /** Mode in effect, shown by the picker. Never stored in the settings. */
-  private mode: PermissionMode = 'default';
+  /** Mode in effect, shown by the picker. */
+  private mode: PermissionMode;
   /** Mode the user picked last; a new conversation starts with it. */
-  private userMode: PermissionMode = 'default';
+  private userMode: PermissionMode;
   private usage: UsageInfo | undefined;
   private usageRequest = 0;
   /** Claude's slash commands, as last sent to the view. */
@@ -157,6 +161,8 @@ export class ChatController {
   private sendStarted = false;
   private stopping = false;
   private turnFailed = false;
+  /** The running turn is a `/model` command, so a model change in it is the user's pick. */
+  private modelCommand = false;
   /** False from New Conversation until the next send, so the old turn cannot leak in. */
   private acceptEvents = false;
   private disposed = false;
@@ -169,6 +175,7 @@ export class ChatController {
   constructor(deps: ChatControllerDeps) {
     this.deps = deps;
     this.model = deps.initialModel;
+    this.mode = this.userMode = deps.initialMode ?? 'default';
     this.fileSearch = new FileSearch(deps.files);
     this.diffs = new PermissionDiffs(deps.diff, (message) => this.send(message));
     const readySession = async () => {
@@ -612,6 +619,7 @@ export class ChatController {
     this.sendStarted = false;
     this.stopping = false;
     this.turnFailed = false;
+    this.modelCommand = /^\/model(?:\s|$)/.test(sent.trim());
     // Anything appended to a slash command would become its argument.
     const context = isSlashCommand(sent) ? undefined : this.turnContext;
     this.emit({
@@ -640,6 +648,7 @@ export class ChatController {
     this.denyAll();
     this.sendStarted = false;
     this.stopping = false;
+    this.modelCommand = false;
     this.setPhase('idle');
     void this.refreshUsage();
     void this.refreshCommands();
@@ -737,6 +746,8 @@ export class ChatController {
         const model = modelFromId(event.model);
         if (model) {
           this.model = model;
+          // Not a refusal fallback or another switch of Claude's own.
+          if (this.modelCommand) this.deps.rememberModel?.(model);
           this.postState();
         }
         return;
@@ -781,9 +792,10 @@ export class ChatController {
     const previous = this.model;
     this.model = model;
     this.postState();
-    if (!this.session) return;
     try {
-      await this.session.setModel(model);
+      await this.session?.setModel(model);
+      // A newer pick may have overtaken this one.
+      if (this.model === model) this.deps.rememberModel?.(model);
     } catch (error) {
       if (this.model === model) this.model = previous;
       this.reportError(error);
@@ -794,6 +806,7 @@ export class ChatController {
   private async setPermissionMode(mode: PermissionMode): Promise<void> {
     try {
       this.mode = this.userMode = this.session ? await this.session.setPermissionMode(mode) : mode;
+      this.deps.rememberMode?.(this.userMode);
     } catch (error) {
       const wanted = PERMISSION_MODES[mode].label;
       const kept = PERMISSION_MODES[this.mode].label;

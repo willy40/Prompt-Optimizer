@@ -11,17 +11,21 @@ import {
   editorDiffs,
   editorFiles,
   editorRefresh,
+  isClaudeModel,
   isFile,
   isProposalTab,
   pickEditorContext,
   windowDeps,
 } from './panel';
+import { isPermissionMode } from './shared/permissionModes';
 import type { AzureKeyStore, ClaudeModel } from './types';
 
 const SECTION = 'promptOptimizer';
 const VIEW_ID = 'promptOptimizer.chat';
-/** Key in `workspaceState`. */
+/** Keys in `workspaceState`. */
 const LAST_CONVERSATION = 'lastConversation';
+const LAST_MODEL = 'lastModel';
+const LAST_PERMISSION_MODE = 'lastPermissionMode';
 
 export function activate(context: vscode.ExtensionContext): void {
   const keyStore = createAzureKeyStore(context.secrets);
@@ -36,6 +40,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const refreshEditors = editorRefresh();
 
+  const lastModel = context.workspaceState.get(LAST_MODEL);
+  const lastMode = context.workspaceState.get(LAST_PERMISSION_MODE);
+
   const controller = new ChatController({
     optimizer,
     createSession(broker, model, permissionMode, onSessionId) {
@@ -49,7 +56,10 @@ export function activate(context: vscode.ExtensionContext): void {
       get: () => context.workspaceState.get<string>(LAST_CONVERSATION),
       set: (id) => void context.workspaceState.update(LAST_CONVERSATION, id),
     },
-    initialModel: config().get<ClaudeModel>('claude.model', 'sonnet'),
+    initialModel: isClaudeModel(lastModel) ? lastModel : config().get<ClaudeModel>('claude.model', 'sonnet'),
+    initialMode: isPermissionMode(lastMode) ? lastMode : 'default',
+    rememberModel: (model) => void context.workspaceState.update(LAST_MODEL, model),
+    rememberMode: (mode) => void context.workspaceState.update(LAST_PERMISSION_MODE, mode),
     getAutoSend: () => config().get('autoSend', false),
     getOptimizerEnabled: () => config().get('enabled', true),
     setOptimizerEnabled: (enabled) => updateSetting('enabled', enabled),

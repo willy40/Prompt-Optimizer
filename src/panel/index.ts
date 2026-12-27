@@ -5,3 +5,4 @@ export { ChatViewProvider, discardRestoredWindows, windowDeps } from './provider
 export { isFile, pickEditorContext } from './editorContext';
 export { editorFiles } from './editorFiles';
 export { editorRefresh } from './editorRefresh';
+export { isClaudeModel } from './validate';
