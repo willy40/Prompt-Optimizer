@@ -1,8 +1,8 @@
 {
   "name": "prompt-optimizer-claude",
   "displayName": "Claude with Prompt Optimizer",
-  "description": "Claude agent panel that rewrites prompts with Azure OpenAI before sending them.",
-  "version": "0.0.21",
+  "description": "Claude agent panel that rewrites prompts with Gemini or Azure OpenAI before sending them.",
+  "version": "0.0.22",
   "private": true,
   "publisher": "local",
   "repository": {
@@ -64,7 +64,7 @@
         "promptOptimizer.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Rewrite prompts with Azure OpenAI before sending them to Claude."
+          "description": "Rewrite prompts with Gemini or Azure OpenAI before sending them to Claude."
         },
         "promptOptimizer.autoSend": {
           "type": "boolean",
@@ -80,7 +80,7 @@
         "promptOptimizer.brevityRule": {
           "type": "string",
           "default": "Be maximally concise, bullet points only, no intro or outro.",
-          "description": "Value substituted for ${brevityRule} in the optimizer system prompt."
+          "description": "Value substituted for ${brevityRule} in the optimizer system prompt. Has an effect only when the prompt file contains ${brevityRule}; the shipped default prompt does not."
         },
         "promptOptimizer.systemPromptPath": {
           "type": "string",
@@ -89,20 +89,20 @@
         },
         "promptOptimizer.azure.endpoint": {
           "type": "string",
-          "default": "",
+          "default": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
           "scope": "machine",
-          "description": "Full chat completions URL. Falls back to AZURE_OPENAI_ENDPOINT."
+          "description": "Full chat completions URL (Gemini by default). AZURE_OPENAI_ENDPOINT is used only when this is set to an empty string."
         },
         "promptOptimizer.azure.deployment": {
           "type": "string",
-          "default": "gpt-5.4-mini",
-          "description": "Azure OpenAI deployment (model) name."
+          "default": "gemini-3.5-flash-lite",
+          "description": "Model name (Gemini) or deployment name (Azure OpenAI)."
         },
         "promptOptimizer.azure.timeoutMs": {
           "type": "integer",
           "default": 15000,
           "minimum": 1000,
-          "description": "Azure request timeout in milliseconds."
+          "description": "Rewrite request timeout in milliseconds."
         },
         "promptOptimizer.claude.model": {
           "type": "string",
@@ -127,7 +127,7 @@
         "promptOptimizer.includeEditorContext": {
           "type": "boolean",
           "default": true,
-          "description": "Pass the editor selection, or the path of the open file, to Claude. It is never sent to Azure."
+          "description": "Pass the editor selection, or the path of the open file, to Claude. It is never sent to the rewrite service."
         }
       }
     }

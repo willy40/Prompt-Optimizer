@@ -7,6 +7,7 @@ test('removes secrets and parent session variables case-insensitively', () => {
     anthropic_api_key: 'a',
     Claude_Code_OAuth_Token1: 'b',
     AZURE_OPENAI_KEY: 'c',
+    OPENAI_KEY: 'c2',
     azure_openai_endpoint: 'd',
     CLAUDECODE: '1',
     CLAUDE_PID: '2',

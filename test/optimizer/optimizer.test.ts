@@ -60,7 +60,10 @@ describe('failures', () => {
   it('reports a missing key without calling Azure', async () => {
     const keyStore = { get: async () => undefined, set: async () => {}, clear: async () => {} };
     const { calls, run } = setup({ deps: { keyStore } });
-    assert.match(error(await run()), /Brak klucza/);
+    assert.equal(
+      error(await run()),
+      'Brak klucza API usługi optymalizacji. Użyj polecenia "Set Azure API Key" lub ustaw OPENAI_KEY.',
+    );
     assert.equal(calls.length, 0);
   });
 
@@ -78,7 +81,7 @@ describe('failures', () => {
     const message = error(await run());
     assert.match(message, /HTTP 401/);
     assert.ok(!message.includes(KEY.slice(0, 8)));
-    assert.ok(message.length < 300);
+    assert.ok(message.length < 600);
   });
 
   it('reports network errors with their cause and without the key', async () => {

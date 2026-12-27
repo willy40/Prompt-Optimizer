@@ -1,7 +1,8 @@
 import type { AzureKeyStore, OptimizeOutcome, PromptOptimizer } from '../types';
-import { redact, requestRewrite, truncate } from './azure';
+import { requestRewrite } from './azure';
 import { OptimizerError } from './errors';
 import { keepMentions } from './mentions';
+import { connectionHint, describeTarget, truncate, unusableAddress, type Target } from './report';
 import { skipReason } from './skip';
 import { loadSystemPrompt } from './systemPrompt';
 
@@ -33,18 +34,31 @@ export interface OptimizerDeps {
 const ABORTED = 'Anulowano optymalizację.';
 
 export function createPromptOptimizer(deps: OptimizerDeps): PromptOptimizer {
-  async function rewrite(prompt: string, config: OptimizerConfig, signal: AbortSignal): Promise<string> {
+  async function rewrite(
+    prompt: string,
+    config: OptimizerConfig,
+    signal: AbortSignal,
+    called: (target: Target) => void,
+  ): Promise<string> {
     const env = deps.env ?? process.env;
-    const endpoint = config.endpoint.trim() || env.AZURE_OPENAI_ENDPOINT?.trim();
+    const configured = config.endpoint.trim();
+    const endpoint = configured || env.AZURE_OPENAI_ENDPOINT?.trim();
     if (!endpoint) {
       throw new OptimizerError(
-        'Brak adresu Azure OpenAI. Ustaw promptOptimizer.azure.endpoint lub zmienną AZURE_OPENAI_ENDPOINT.',
+        'Brak adresu usługi optymalizacji. Ustaw promptOptimizer.azure.endpoint lub zmienną AZURE_OPENAI_ENDPOINT.',
       );
+    }
+    const source = configured ? 'ustawienie promptOptimizer.azure.endpoint' : 'zmienna AZURE_OPENAI_ENDPOINT';
+    const url = URL.canParse(endpoint) ? new URL(endpoint) : undefined;
+    if (url?.protocol !== 'https:' && url?.protocol !== 'http:') {
+      throw new OptimizerError(unusableAddress(config.deployment, source));
     }
     const apiKey = await deps.keyStore.get();
     if (!apiKey) {
-      throw new OptimizerError('Brak klucza Azure API. Użyj polecenia "Set Azure API Key" lub ustaw AZURE_OPENAI_KEY.');
+      throw new OptimizerError('Brak klucza API usługi optymalizacji. Użyj polecenia "Set Azure API Key" lub ustaw OPENAI_KEY.');
     }
+    const target = describeTarget(url, apiKey, config.deployment, source);
+    called(target);
     try {
       const systemPrompt = await loadSystemPrompt({
         systemPromptPath: config.systemPromptPath,
@@ -60,11 +74,14 @@ export function createPromptOptimizer(deps: OptimizerDeps): PromptOptimizer {
         systemPrompt,
         userPrompt: prompt,
         signal,
+        target,
       });
     } catch (error) {
       if (error instanceof OptimizerError) throw error;
       // Network and header errors can quote the request, the key included.
-      throw new OptimizerError(`Błąd połączenia z Azure OpenAI: ${truncate(redact(describe(error), apiKey))}`);
+      const detail = describe(error);
+      const lines = [`Błąd połączenia z usługą optymalizacji: ${target.clean(detail)}`, connectionHint(detail), target.lines];
+      throw new OptimizerError(lines.filter(Boolean).join('\n'));
     }
   }
 
@@ -76,7 +93,13 @@ export function createPromptOptimizer(deps: OptimizerDeps): PromptOptimizer {
         if (reason) return { kind: 'skipped', reason };
         if (signal.aborted) return { kind: 'failed', error: ABORTED };
 
-        const text = await withDeadline(config.timeoutMs, signal, (inner) => rewrite(prompt.trim(), config, inner));
+        let target: Target | undefined;
+        const text = await withDeadline(
+          config.timeoutMs,
+          signal,
+          (inner) => rewrite(prompt.trim(), config, inner, (called) => (target = called)),
+          () => target?.lines,
+        );
         return { kind: 'optimized', text: keepMentions(prompt, text) };
       } catch (error) {
         return {
@@ -96,6 +119,8 @@ async function withDeadline<T>(
   timeoutMs: number,
   signal: AbortSignal,
   run: (signal: AbortSignal) => Promise<T>,
+  /** What was being called, for the timeout message. */
+  called: () => string | undefined,
 ): Promise<T> {
   const controller = new AbortController();
   let fail: (error: OptimizerError) => void = () => {};
@@ -108,7 +133,10 @@ async function withDeadline<T>(
     controller.abort();
   };
   const onAbort = (): void => stop(ABORTED);
-  const timer = setTimeout(() => stop(`Przekroczono limit czasu Azure OpenAI (${timeoutMs} ms).`), timeoutMs);
+  const timer = setTimeout(() => {
+    const lines = [`Przekroczono limit czasu usługi optymalizacji (${timeoutMs} ms).`, called()];
+    stop(lines.filter(Boolean).join('\n'));
+  }, timeoutMs);
   signal.addEventListener('abort', onAbort, { once: true });
   try {
     return await Promise.race([run(controller.signal), deadline]);

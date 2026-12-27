@@ -16,7 +16,7 @@ export function createAzureKeyStore(secrets: SecretStorageLike, env: NodeJS.Proc
   return {
     async get() {
       const stored = (await secrets.get(SECRET_NAME))?.trim();
-      return stored || env.AZURE_OPENAI_KEY?.trim() || undefined;
+      return stored || env.OPENAI_KEY?.trim() || undefined;
     },
     async set(key) {
       const value = key.trim();

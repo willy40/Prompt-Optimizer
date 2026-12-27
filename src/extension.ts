@@ -10,6 +10,7 @@ import {
   discardRestoredWindows,
   editorDiffs,
   editorFiles,
+  editorRefresh,
   isFile,
   isProposalTab,
   pickEditorContext,
@@ -33,6 +34,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const diffs = editorDiffs(() => config().get('autoOpenDiff', false));
 
+  const refreshEditors = editorRefresh();
+
   const controller = new ChatController({
     optimizer,
     createSession(broker, model, permissionMode, onSessionId) {
@@ -55,6 +58,7 @@ export function activate(context: vscode.ExtensionContext): void {
     setContextEnabled: (enabled) => updateSetting('includeEditorContext', enabled),
     files: editorFiles(),
     diff: diffs.deps,
+    filesChanged: () => void refreshEditors(),
     // `openExternal` also takes a string and then opens it as written; a `Uri` would re-encode the query.
     openExternal: (url) => vscode.env.openExternal(url as unknown as vscode.Uri),
   });
@@ -154,8 +158,11 @@ function readOptimizerConfig(): OptimizerConfig {
     skipMaxLength: c.get('skipMaxLength', 5),
     brevityRule: c.get('brevityRule', ''),
     systemPromptPath: c.get('systemPromptPath', ''),
-    endpoint: c.get('azure.endpoint', ''),
-    deployment: c.get('azure.deployment', 'gpt-5.4-mini'),
+    endpoint: c.get(
+      'azure.endpoint',
+      'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    ),
+    deployment: c.get('azure.deployment', 'gemini-3.5-flash-lite'),
     timeoutMs: c.get('azure.timeoutMs', 15000),
   };
 }
@@ -172,7 +179,7 @@ function updateSetting(name: string, value: boolean): Thenable<void> {
 
 async function setAzureApiKey(keyStore: AzureKeyStore): Promise<void> {
   const key = await vscode.window.showInputBox({
-    title: 'Klucz Azure OpenAI',
+    title: 'Klucz API (Gemini lub Azure OpenAI)',
     prompt: 'Klucz zostanie zapisany w SecretStorage.',
     password: true,
     ignoreFocusOut: true,
@@ -180,13 +187,13 @@ async function setAzureApiKey(keyStore: AzureKeyStore): Promise<void> {
   });
   if (key === undefined) return;
   await keyStore.set(key);
-  void vscode.window.showInformationMessage('Zapisano klucz Azure OpenAI.');
+  void vscode.window.showInformationMessage('Zapisano klucz API.');
 }
 
 async function clearAzureApiKey(keyStore: AzureKeyStore): Promise<void> {
   await keyStore.clear();
   const message = (await keyStore.get())
-    ? 'Usunięto zapisany klucz. Nadal używana jest zmienna AZURE_OPENAI_KEY.'
-    : 'Usunięto klucz Azure OpenAI.';
+    ? 'Usunięto zapisany klucz. Nadal używana jest zmienna OPENAI_KEY.'
+    : 'Usunięto klucz API.';
   void vscode.window.showInformationMessage(message);
 }

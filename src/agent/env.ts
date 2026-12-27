@@ -3,6 +3,8 @@ const BLOCKED = new Set([
   // SPEC section 6.
   'ANTHROPIC_API_KEY',
   'CLAUDE_CODE_OAUTH_TOKEN1',
+  'OPENAI_KEY',
+  // No longer read as the key, but may still be set.
   'AZURE_OPENAI_KEY',
   'AZURE_OPENAI_ENDPOINT',
   // Set by a parent Claude Code session.

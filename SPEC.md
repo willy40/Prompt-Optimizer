@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-A VS Code extension, similar to Claude Code, that rewrites each prompt with Azure OpenAI before sending it to Claude. It is for one user and is installed from a `.vsix` file (no Marketplace).
+A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemini (default) or Azure OpenAI before sending it to Claude. It is for one user and is installed from a `.vsix` file (no Marketplace).
 
 ## 2. Architecture
 
@@ -136,12 +136,26 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 - Answers, plans and restored history use the same renderer: headings, paragraphs, fenced code (backticks or tildes), bullet, numbered and task lists with nesting and further paragraphs or code in an item, block quotes, horizontal rules, GFM tables, inline code, bold, italic, strikethrough and links to files (section 3.7). Other links stay text; images and HTML are never loaded or interpreted. Quotes and lists nest at most 8 deep.
 - A table needs a header and a delimiter row with the same number of cells; outer pipes are optional and `\|` or a pipe in inline code does not split a cell. Cells beyond the header's columns are kept in the last one. It has its own frame and scrolls horizontally by itself; the frame takes the keyboard focus.
 
-## 4. Azure request
+### 3.12 Editors after file changes
+
+- A mount without file events (9p, drvfs: a Windows folder in a dev container) leaves a visible editor with the old text. Hidden tabs are read again by VS Code when shown, so only the tabs in front of their groups are checked.
+- After every `tool_end`, and at the end of a turn (also an error or an interruption), each visible `file:` document without unsaved changes is compared with the disk, decoded with the encoding of the document; a BOM and line ends make no difference. Only a different file is reloaded. There is no polling, and calls during a check share one more check.
+- The active editor is reloaded with **Revert File** (`workbench.action.files.revert`), which keeps its focus, cursor and scroll position. Because that command takes no target (a focused Open Editors list would redirect it), it is used only while no tab has unsaved changes, and not for a preview tab, which it would pin.
+- Every other visible tab is opened again with `forceReload` through the internal `_workbench.open` (`_workbench.diff` for a diff whose modified side is the file), keeping focus, the active group and a preview tab. It never writes the file. If a command fails, nothing is shown.
+- Limit: a preview tab, or any active editor while something else is unsaved, is opened again too, and if it had the keyboard focus it loses it (a click brings it back).
+- Not checked: unsaved documents, deleted or unreadable files, files over 2,000,000 bytes, notebooks and custom editors. A change that no tool of the chat caused (a background command finishing later) shows only after the next tool or turn, or as VS Code notices it.
+
+## 4. Rewrite request
+
+"Azure" elsewhere in this document means the configured rewrite service.
 
 - `POST` to the endpoint, which is the full chat completions URL.
 - Headers: `api-key: <key>` and `Authorization: Bearer <key>`.
 - Body: `{ "model": <deployment>, "messages": [system, user] }`.
-- Default deployment: `gpt-5.4-mini`. Default timeout: 15000 ms.
+- Default endpoint: `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`. Default deployment (model): `gemini-3.5-flash-lite`. Default timeout: 15000 ms.
+- The address may be any OpenAI-compatible chat completions service, so errors do not name Azure.
+- A failed request says what was called: the address (scheme, host and path only), the model, and whether the address came from the setting or the variable. This holds for HTTP errors (with the status, the service's `error.message`, also of an array reply, and a hint for 400, 401, 403, 404, 429 and 5xx), connection errors, the timeout and unusable replies. An HTML page is named, not quoted. An address that is not an http(s) URL has its own message and is not quoted.
+- No key reaches an error text: the API key, the userinfo and key-like query values of the address are redacted, also URL or JSON encoded, before shortening, and every address in a quoted text loses its userinfo, query and fragment.
 
 ## 5. Configuration
 
@@ -154,15 +168,16 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 | `continueLastConversation` | `true` |
 | `brevityRule` | `Be maximally concise, bullet points only, no intro or outro.` |
 | `systemPromptPath` | `.vscode/optimizer-prompt.md` |
-| `azure.endpoint` | empty, then `AZURE_OPENAI_ENDPOINT` |
-| `azure.deployment` | `gpt-5.4-mini` |
+| `azure.endpoint` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`; `AZURE_OPENAI_ENDPOINT` only when set to an empty string |
+| `azure.deployment` | `gemini-3.5-flash-lite` |
 | `azure.timeoutMs` | `15000` |
 | `claude.model` | `sonnet` |
 | `autoOpenDiff` | `false` |
 
-- API key: stored in `SecretStorage`; falls back to `AZURE_OPENAI_KEY`.
+- API key: stored in `SecretStorage`; falls back to `OPENAI_KEY`, the same for every address. `AZURE_OPENAI_KEY` is not read.
 - Commands: **Set Azure API Key**, **Clear Azure API Key**, **New Conversation**.
-- System prompt: read from `systemPromptPath` in the workspace; if the file is missing, `prompts/default-optimizer-prompt.md` from the extension is used. `${brevityRule}` is replaced in both.
+- `brevityRule` has an effect only when the prompt file contains `${brevityRule}`; the shipped default prompt does not.
+- System prompt: read from `systemPromptPath` in the workspace; if the file is missing, `prompts/default-optimizer-prompt.md` from the extension is used. `${brevityRule}` is replaced in either, where it occurs.
 
 ## 6. Claude agent
 
@@ -172,7 +187,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 - Model selector in the panel: Sonnet (default), Opus, Haiku.
 - The input area is one rounded box with the text field and a row holding the permission mode, the editor context and Send. Corners use the radius variables in `media/main.css`.
 - The model and permission mode pickers use the customizable `select` (`appearance: base-select`), so their popups are rounded and use the theme colours. The mode popup opens upwards and shows a short description of each mode.
-- The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
+- The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `OPENAI_KEY`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
 
 ### 6.1 Session usage
 
@@ -256,7 +271,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Azur
 ## 10. Packaging
 
 - The SDK ships a native Claude Code binary per platform (about 314 MB unpacked on Windows x64).
-- One `.vsix` per platform: `win32-x64` for local windows, `linux-x64` (glibc) for dev containers, where the extension runs inside the container and needs its own Claude login and `azure.endpoint` setting.
+- One `.vsix` per platform: `win32-x64` for local windows, `linux-x64` (glibc) for dev containers, where the extension runs inside the container and needs its own Claude login and API key.
 - A `.vsix` built on Windows loses the executable bit, so the extension restores it before the first start.
 - The SDK is not bundled: it ships in `node_modules` and is loaded with `import()`, so it finds its binary (verified from the unpacked `.vsix`).
 - `.vscodeignore` is an allow list. A new runtime file or dependency must be added there.

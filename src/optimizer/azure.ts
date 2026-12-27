@@ -1,6 +1,5 @@
 import { OptimizerError } from './errors';
-
-const MAX_DETAIL_LENGTH = 200;
+import { isMarkup, property, serviceMessage, statusHint, type Target } from './report';
 
 export interface AzureRequest {
   endpoint: string;
@@ -9,6 +8,8 @@ export interface AzureRequest {
   systemPrompt: string;
   userPrompt: string;
   signal: AbortSignal;
+  /** For errors. */
+  target: Target;
 }
 
 /** Returns the rewritten prompt, without <user_prompt> tags and trimmed. */
@@ -32,11 +33,14 @@ export async function requestRewrite(fetchFn: typeof globalThis.fetch, request: 
     signal: request.signal,
   });
 
+  const { target } = request;
+  const failure = (...lines: (string | undefined)[]) =>
+    new OptimizerError([...lines, target.lines].filter(Boolean).join('\n'));
+
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    // Redact before truncating, so that no part of an echoed key survives the cut.
-    const detail = truncate(redact(body, request.apiKey).replace(/\s+/g, ' ').trim());
-    throw new OptimizerError(`Błąd Azure OpenAI (HTTP ${response.status})${detail ? `: ${detail}` : '.'}`);
+    const detail = target.clean(serviceMessage(await response.text().catch(() => '')));
+    const head = `Błąd usługi optymalizacji (HTTP ${response.status})`;
+    throw failure(detail ? `${head}: ${detail}` : `${head}.`, statusHint(response.status));
   }
 
   const body = await response.text();
@@ -44,46 +48,30 @@ export async function requestRewrite(fetchFn: typeof globalThis.fetch, request: 
   try {
     data = JSON.parse(body);
   } catch {
-    throw new OptimizerError('Azure OpenAI zwróciło niepoprawny JSON.');
+    const page = isMarkup(body) ? ' (stronę HTML)' : '';
+    throw failure(`Usługa zwróciła niepoprawny JSON${page}.`);
   }
 
   // A cut or filtered reply may still carry text, which must not be sent.
   const finishReason = property(firstChoice(data), 'finish_reason');
   if (finishReason === 'length') {
-    throw new OptimizerError('Azure OpenAI zwróciło uciętą odpowiedź (przekroczony limit długości).');
+    throw failure('Usługa zwróciła uciętą odpowiedź (przekroczony limit długości).');
   }
   if (finishReason === 'content_filter') {
-    throw new OptimizerError('Odpowiedź Azure OpenAI została zablokowana przez filtr treści.');
+    throw failure('Odpowiedź usługi została zablokowana przez filtr treści.');
   }
 
-  const text = replyContent(data)
-    .replace(/<\/?user_prompt\b[^>]*>/gi, '')
-    .trim();
-  if (text === '') throw new OptimizerError('Azure OpenAI zwróciło pustą odpowiedź.');
-  return text;
-}
-
-export function redact(text: string, secret: string): string {
-  return secret === '' ? text : text.replaceAll(secret, '***');
-}
-
-export function truncate(text: string): string {
-  return text.length > MAX_DETAIL_LENGTH ? `${text.slice(0, MAX_DETAIL_LENGTH)}…` : text;
-}
-
-function replyContent(data: unknown): string {
   const content = property(property(firstChoice(data), 'message'), 'content');
-  if (typeof content === 'string') return content;
   // `null` content is how a filtered or refused reply looks.
-  if (content === null) return '';
-  throw new OptimizerError('Azure OpenAI zwróciło odpowiedź w nieoczekiwanym formacie.');
+  if (typeof content !== 'string' && content !== null) {
+    throw failure('Usługa zwróciła odpowiedź w nieoczekiwanym formacie.');
+  }
+  const text = (content ?? '').replace(/<\/?user_prompt\b[^>]*>/gi, '').trim();
+  if (text === '') throw failure('Usługa zwróciła pustą odpowiedź.');
+  return text;
 }
 
 function firstChoice(data: unknown): unknown {
   const choices = property(data, 'choices');
   return Array.isArray(choices) ? choices[0] : undefined;
-}
-
-function property(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
 }

@@ -62,6 +62,8 @@ export interface ChatControllerDeps {
   openExternal?(url: string): PromiseLike<boolean>;
   /** The diff of `Edit` and `Write` approval cards. */
   diff?: DiffDeps;
+  /** A tool or a turn has ended, so files may differ from what the editors show. */
+  filesChanged?(): void;
   /** Delay between re-reads of MCP servers that are still connecting. */
   mcpPollMs?: number;
 }
@@ -716,6 +718,8 @@ export class ChatController {
       if (!this.resetting) this.emit({ type: 'agent_event', event });
       return;
     }
+    // Also for a dropped conversation, whose tools may have written files.
+    if (event.type === 'tool_end' || event.type === 'turn_end' || event.type === 'error') this.deps.filesChanged?.();
     if (!this.acceptEvents) return;
     switch (event.type) {
       case 'conversation_reset':
