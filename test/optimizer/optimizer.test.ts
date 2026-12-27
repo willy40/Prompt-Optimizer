@@ -33,8 +33,8 @@ describe('request', () => {
     assert.deepEqual(user, { role: 'user', content: `<user_prompt>\n${PROMPT}\n</user_prompt>` });
   });
 
-  it('falls back to AZURE_OPENAI_ENDPOINT, the setting winning', async () => {
-    const env = { AZURE_OPENAI_ENDPOINT: 'https://env.invalid/chat' };
+  it('falls back to OPENAI_ENDPOINT, the setting winning', async () => {
+    const env = { OPENAI_ENDPOINT: 'https://env.invalid/chat' };
     const fromEnv = setup({ config: { endpoint: '  ' }, deps: { env } });
     await fromEnv.run();
     assert.equal(fromEnv.calls[0]?.url, 'https://env.invalid/chat');
@@ -62,7 +62,7 @@ describe('failures', () => {
     const { calls, run } = setup({ deps: { keyStore } });
     assert.equal(
       error(await run()),
-      'Brak klucza API usługi optymalizacji. Użyj polecenia "Set Azure API Key" lub ustaw OPENAI_KEY.',
+      'Brak klucza API usługi optymalizacji. Użyj polecenia "Set OPENAI_API_KEY" lub ustaw OPENAI_API_KEY.',
     );
     assert.equal(calls.length, 0);
   });

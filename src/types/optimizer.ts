@@ -11,7 +11,7 @@ export interface PromptOptimizer {
 }
 
 export interface AzureKeyStore {
-  /** SecretStorage first, then OPENAI_KEY. */
+  /** SecretStorage first, then OPENAI_API_KEY. */
   get(): Promise<string | undefined>;
   set(key: string): Promise<void>;
   clear(): Promise<void>;

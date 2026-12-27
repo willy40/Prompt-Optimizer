@@ -42,20 +42,20 @@ export function createPromptOptimizer(deps: OptimizerDeps): PromptOptimizer {
   ): Promise<string> {
     const env = deps.env ?? process.env;
     const configured = config.endpoint.trim();
-    const endpoint = configured || env.AZURE_OPENAI_ENDPOINT?.trim();
+    const endpoint = configured || env.OPENAI_ENDPOINT?.trim();
     if (!endpoint) {
       throw new OptimizerError(
-        'Brak adresu usługi optymalizacji. Ustaw promptOptimizer.azure.endpoint lub zmienną AZURE_OPENAI_ENDPOINT.',
+        'Brak adresu usługi optymalizacji. Ustaw promptOptimizer.azure.endpoint lub zmienną OPENAI_ENDPOINT.',
       );
     }
-    const source = configured ? 'ustawienie promptOptimizer.azure.endpoint' : 'zmienna AZURE_OPENAI_ENDPOINT';
+    const source = configured ? 'ustawienie promptOptimizer.azure.endpoint' : 'zmienna OPENAI_ENDPOINT';
     const url = URL.canParse(endpoint) ? new URL(endpoint) : undefined;
     if (url?.protocol !== 'https:' && url?.protocol !== 'http:') {
       throw new OptimizerError(unusableAddress(config.deployment, source));
     }
     const apiKey = await deps.keyStore.get();
     if (!apiKey) {
-      throw new OptimizerError('Brak klucza API usługi optymalizacji. Użyj polecenia "Set Azure API Key" lub ustaw OPENAI_KEY.');
+      throw new OptimizerError('Brak klucza API usługi optymalizacji. Użyj polecenia "Set OPENAI_API_KEY" lub ustaw OPENAI_API_KEY.');
     }
     const target = describeTarget(url, apiKey, config.deployment, source);
     called(target);

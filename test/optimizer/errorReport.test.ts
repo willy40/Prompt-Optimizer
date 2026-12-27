@@ -73,10 +73,10 @@ describe('error reports', () => {
   });
 
   it('says where the address came from', async () => {
-    const env = { AZURE_OPENAI_ENDPOINT: 'https://env.invalid/v1/chat/completions?key=abc' };
+    const env = { OPENAI_ENDPOINT: 'https://env.invalid/v1/chat/completions?key=abc' };
     const message = await error({ ...status(404), config: { endpoint: '' }, deps: { env } });
     assert.ok(message.includes('Adres: https://env.invalid/v1/chat/completions\n'), message);
-    assert.match(message, /Źródło adresu: zmienna AZURE_OPENAI_ENDPOINT$/);
+    assert.match(message, /Źródło adresu: zmienna OPENAI_ENDPOINT$/);
   });
 
   it('names the target on connection errors, with a hint', async () => {

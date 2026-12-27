@@ -9,6 +9,8 @@ test('removes secrets and parent session variables case-insensitively', () => {
     AZURE_OPENAI_KEY: 'c',
     OPENAI_KEY: 'c2',
     azure_openai_endpoint: 'd',
+    OPENAI_API_KEY: 'e',
+    openai_endpoint: 'f',
     CLAUDECODE: '1',
     CLAUDE_PID: '2',
     CLAUDE_CODE_SESSION_ID: '3',

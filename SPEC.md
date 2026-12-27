@@ -168,14 +168,14 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 | `continueLastConversation` | `true` |
 | `brevityRule` | `Be maximally concise, bullet points only, no intro or outro.` |
 | `systemPromptPath` | `.vscode/optimizer-prompt.md` |
-| `azure.endpoint` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`; `AZURE_OPENAI_ENDPOINT` only when set to an empty string |
+| `azure.endpoint` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`; `OPENAI_ENDPOINT` only when set to an empty string |
 | `azure.deployment` | `gemini-3.5-flash-lite` |
 | `azure.timeoutMs` | `15000` |
 | `claude.model` | `sonnet` |
 | `autoOpenDiff` | `false` |
 
-- API key: stored in `SecretStorage`; falls back to `OPENAI_KEY`, the same for every address. `AZURE_OPENAI_KEY` is not read.
-- Commands: **Set Azure API Key**, **Clear Azure API Key**, **New Conversation**.
+- API key: stored in `SecretStorage`; falls back to `OPENAI_API_KEY`, the same for every address. The old names `OPENAI_KEY`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` are not read.
+- Commands: **Set OPENAI_API_KEY**, **Clear OPENAI_API_KEY**, **New Conversation**.
 - `brevityRule` has an effect only when the prompt file contains `${brevityRule}`; the shipped default prompt does not.
 - System prompt: read from `systemPromptPath` in the workspace; if the file is missing, `prompts/default-optimizer-prompt.md` from the extension is used. `${brevityRule}` is replaced in either, where it occurs.
 
@@ -187,7 +187,7 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - Model selector in the panel: Sonnet (default), Opus, Haiku.
 - The input area is one rounded box with the text field and a row holding the permission mode, the editor context and Send. Corners use the radius variables in `media/main.css`.
 - The model and permission mode pickers use the customizable `select` (`appearance: base-select`), so their popups are rounded and use the theme colours. The mode popup opens upwards and shows a short description of each mode.
-- The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `OPENAI_KEY`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
+- The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `OPENAI_API_KEY`, `OPENAI_ENDPOINT` and the old names `OPENAI_KEY`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
 
 ### 6.1 Session usage
 

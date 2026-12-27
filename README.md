@@ -56,14 +56,14 @@ For a dev container, install from a window that is connected to the container. T
 
 ## First configuration
 
-1. Gemini is the default, with no settings to change. For another service set `promptOptimizer.azure.endpoint` to the **full chat completions URL**. The `AZURE_OPENAI_ENDPOINT` environment variable is used only when this setting is an empty string.
+1. Gemini is the default, with no settings to change. For another service set `promptOptimizer.azure.endpoint` to the **full chat completions URL**. The `OPENAI_ENDPOINT` environment variable is used only when this setting is an empty string.
 2. For another service also set `promptOptimizer.azure.deployment` to the name of your deployment or model.
-3. Run **Claude Optimizer: Set Azure API Key** from the Command Palette. The key is stored in VS Code SecretStorage. Without a stored key the `OPENAI_KEY` environment variable is used. `AZURE_OPENAI_KEY` is no longer read. The same key is used for whichever address is set.
+3. Run **Claude Optimizer: Set OPENAI_API_KEY** from the Command Palette. The key is stored in VS Code SecretStorage. Without a stored key the `OPENAI_API_KEY` environment variable is used. The old names `OPENAI_KEY`, `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` are no longer read. The same key is used for whichever address is set.
 4. Open a folder and the **Claude Optimizer** view in the Activity Bar.
 
-Commands run by the agent do not get `OPENAI_KEY`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_ENDPOINT` or `ANTHROPIC_API_KEY`.
+Commands run by the agent do not get `OPENAI_API_KEY`, `OPENAI_ENDPOINT`, their old names or `ANTHROPIC_API_KEY`.
 
-Other commands: **Clear Azure API Key**, **New Conversation**, **Open Chat in New Window**.
+Other commands: **Clear OPENAI_API_KEY**, **New Conversation**, **Open Chat in New Window**.
 
 ## Settings
 
@@ -74,7 +74,7 @@ Other commands: **Clear Azure API Key**, **New Conversation**, **Open Chat in Ne
 | `promptOptimizer.skipMaxLength` | `5` | Messages with at most this many characters are sent unchanged. |
 | `promptOptimizer.brevityRule` | `Be maximally concise, bullet points only, no intro or outro.` | Replaces `${brevityRule}` in the optimizer prompt. Has an effect only when the prompt file contains `${brevityRule}`; the shipped default prompt does not. |
 | `promptOptimizer.systemPromptPath` | `.vscode/optimizer-prompt.md` | Workspace-relative path of the optimizer system prompt. |
-| `promptOptimizer.azure.endpoint` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Full chat completions URL. `AZURE_OPENAI_ENDPOINT` is used only when this is set to an empty string. Machine scope. |
+| `promptOptimizer.azure.endpoint` | `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` | Full chat completions URL. `OPENAI_ENDPOINT` is used only when this is set to an empty string. Machine scope. |
 | `promptOptimizer.azure.deployment` | `gemini-3.5-flash-lite` | Model name (Gemini) or deployment name (Azure OpenAI). |
 | `promptOptimizer.azure.timeoutMs` | `15000` | Rewrite request timeout in milliseconds. |
 | `promptOptimizer.claude.model` | `sonnet` | Default Claude model: `sonnet`, `opus` or `haiku`. |

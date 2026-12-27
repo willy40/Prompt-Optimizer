@@ -22,10 +22,10 @@ describe('default rewrite service', () => {
     assert.ok(source.includes(`'${MODEL}'`));
   });
 
-  it('gives way to AZURE_OPENAI_ENDPOINT when the setting is empty', async () => {
-    const env = { AZURE_OPENAI_ENDPOINT: 'https://env.invalid/chat' };
+  it('gives way to OPENAI_ENDPOINT when the setting is empty', async () => {
+    const env = { OPENAI_ENDPOINT: 'https://env.invalid/chat' };
     const { calls, run } = setup({ config: { endpoint: '' }, deps: { env } });
     await run();
-    assert.equal(calls[0]?.url, env.AZURE_OPENAI_ENDPOINT);
+    assert.equal(calls[0]?.url, env.OPENAI_ENDPOINT);
   });
 });

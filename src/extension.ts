@@ -193,7 +193,7 @@ async function setAzureApiKey(keyStore: AzureKeyStore): Promise<void> {
 async function clearAzureApiKey(keyStore: AzureKeyStore): Promise<void> {
   await keyStore.clear();
   const message = (await keyStore.get())
-    ? 'Usunięto zapisany klucz. Nadal używana jest zmienna OPENAI_KEY.'
+    ? 'Usunięto zapisany klucz. Nadal używana jest zmienna OPENAI_API_KEY.'
     : 'Usunięto klucz API.';
   void vscode.window.showInformationMessage(message);
 }

@@ -2,7 +2,7 @@
   "name": "prompt-optimizer-claude",
   "displayName": "Claude with Prompt Optimizer",
   "description": "Claude agent panel that rewrites prompts with Gemini or Azure OpenAI before sending them.",
-  "version": "0.0.22",
+  "version": "0.0.23",
   "private": true,
   "publisher": "local",
   "repository": {
@@ -39,12 +39,12 @@
     "commands": [
       {
         "command": "promptOptimizer.setAzureApiKey",
-        "title": "Set Azure API Key",
+        "title": "Set OPENAI_API_KEY",
         "category": "Claude Optimizer"
       },
       {
         "command": "promptOptimizer.clearAzureApiKey",
-        "title": "Clear Azure API Key",
+        "title": "Clear OPENAI_API_KEY",
         "category": "Claude Optimizer"
       },
       {
@@ -91,7 +91,7 @@
           "type": "string",
           "default": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
           "scope": "machine",
-          "description": "Full chat completions URL (Gemini by default). AZURE_OPENAI_ENDPOINT is used only when this is set to an empty string."
+          "description": "Full chat completions URL (Gemini by default). OPENAI_ENDPOINT is used only when this is set to an empty string."
         },
         "promptOptimizer.azure.deployment": {
           "type": "string",
