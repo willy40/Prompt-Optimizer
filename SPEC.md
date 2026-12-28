@@ -151,7 +151,9 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - Elsewhere in the text the arrows move the caret as usual. An open list of section 3.6 or 3.9 has the arrows first, and showing a message does not open one.
 - The entries are the user messages of the chat log, at most 200, without direct repetitions. They come back with the log in a new view and are empty after New Conversation. A conversation loaded from its transcript (sections 3.8 and 3.10) only knows the text that was sent to Claude.
 
-### 3.14 Saving selected text
+### 3.14 Selecting, copying and saving text
+
+- Ctrl+A (Cmd+A on macOS) selects only the text the user is in: the sent or the original text of a message, an answer, a text of a card, or the text field. Outside of these it selects the conversation. Ctrl+C copies the selection of the chat; with nothing selected it does nothing. Neither key reaches VS Code, which could run it in the active editor.
 
 - A selection inside one answer shows **Zapisz zaznaczenie…**. It opens the save dialog in the first workspace folder; the user names the file, and the dialog asks before overwriting.
 - The file is UTF-8 and holds the text as displayed, without Markdown marks. At most 2,000,000 characters.

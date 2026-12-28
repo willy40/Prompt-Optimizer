@@ -25,7 +25,7 @@ import { createPicker } from './picker';
 import { presetOptions } from './presetPicker';
 import { questionCard, questionRecordNode } from './question';
 import { button, el, renderMarkdown, renderSections } from './render';
-import { answerSelection } from './selection';
+import { answerSelection, clipboardKey } from './selection';
 import { createSessionsView } from './sessions';
 import { formatUsage } from './usage';
 
@@ -774,6 +774,51 @@ document.addEventListener('keydown', (event) => {
     openRef(node);
   }
 });
+// VS Code's webview preload forwards every keydown that reaches `window` to the workbench, which cancels the
+// browser's copy and can run select all and copy in the active editor. So these keys are handled here.
+const TEXT_FIELDS =
+  'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="number"]';
+/** The texts that select all takes one at a time. */
+const BLOCKS =
+  '.text, .message.assistant, .message.error, .note, .plan, .tool, .section > pre, pre.wrap, pre.preview, .metrics, .link-url';
+
+function blockOf(node: Node | null): Element | null {
+  const element = node instanceof Element ? node : (node?.parentElement ?? null);
+  // The summary of "Oryginał" stands for the text it opens.
+  const original = element?.closest('.message.user details[open] > summary')?.parentElement?.querySelector('.text');
+  return original ?? element?.closest(BLOCKS) ?? null;
+}
+
+/** The text last clicked. A click on selected text, or one that brings the focus back, can leave no caret there. */
+let clickedBlock: Element | null = null;
+document.addEventListener('mousedown', (event) => {
+  clickedBlock = event.target instanceof Node ? blockOf(event.target) : null;
+});
+
+document.addEventListener('keydown', (event) => {
+  const action = event.defaultPrevented ? undefined : clipboardKey(event, isMac);
+  if (!action) return;
+  event.stopPropagation();
+  event.preventDefault();
+  const target = event.target instanceof Element ? event.target : null;
+  const field = target?.matches(TEXT_FIELDS) ? (target as HTMLInputElement | HTMLTextAreaElement) : undefined;
+  const selection = document.getSelection();
+  if (action === 'copy') {
+    // With nothing selected the clipboard is left as it is.
+    const inField = field !== undefined && field.selectionStart !== field.selectionEnd;
+    if (inField || (selection && !selection.isCollapsed)) document.execCommand('copy');
+    return;
+  }
+  if (field) {
+    field.select();
+    return;
+  }
+  const anchor = selection?.anchorNode ?? null;
+  const inChat = log.contains(anchor) || cards.contains(anchor);
+  const clicked = clickedBlock?.isConnected ? clickedBlock : null;
+  selection?.selectAllChildren(blockOf(target) ?? clicked ?? (inChat ? blockOf(anchor) : null) ?? log);
+});
+
 /** While the modifier is held, the hovered reference looks like a link. */
 const showModifier = (event: MouseEvent | KeyboardEvent) => document.body.classList.toggle('mod-down', modifier(event));
 window.addEventListener('keydown', showModifier);
