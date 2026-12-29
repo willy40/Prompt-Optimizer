@@ -1,5 +1,5 @@
 {
-  "name": "prompt-optimizer-claude",
+  "name": "claude-prompt-optimizer",
   "displayName": "Claude with Prompt Optimizer",
   "description": "Claude agent panel that rewrites prompts with Gemini or Azure OpenAI before sending them.",
   "version": "0.0.28",
