@@ -114,7 +114,7 @@ jobs:
             echo "::error::$TAG is no longer a draft of this commit"
             exit 1
           fi
-          gh release upload "$TAG" "prompt-optimizer-claude-$TARGET-${TAG#v}.vsix" --clobber
+          gh release upload "$TAG" "claude-prompt-optimizer-$TARGET-${TAG#v}.vsix" --clobber
 
   publish:
     needs: [plan, build]
@@ -141,7 +141,7 @@ jobs:
           gh release download "$TAG" --pattern "*.vsix"
 
           VERSION="${TAG#v}"
-          npx @vscode/vsce publish --oidc --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
-          npx @vscode/vsce publish --oidc --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --oidc --packagePath "claude-prompt-optimizer-win32-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --oidc --packagePath "claude-prompt-optimizer-linux-x64-$VERSION.vsix"
 
           gh release edit "$TAG" --draft=false
