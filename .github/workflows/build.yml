@@ -141,7 +141,7 @@ jobs:
           gh release download "$TAG" --pattern "*.vsix"
 
           VERSION="${TAG#v}"
-          npx @vscode/vsce publish --azure-credential --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
-          npx @vscode/vsce publish --azure-credential --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --oidc --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --oidc --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
 
           gh release edit "$TAG" --draft=false
