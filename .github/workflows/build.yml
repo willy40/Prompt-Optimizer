@@ -1,6 +1,3 @@
-# Builds and tests both .vsix files. A version in package.json that has no
-# published release yet, pushed to main, is released as v<version>.
-# The files go straight to the release: workflow artifacts would exceed the quota.
 name: build
 
 on:
@@ -14,17 +11,15 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  # A release run is never cancelled; a newer push waits for it.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether to release and creates (or reuses) the draft.
   plan:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # drafts are visible and creatable only with write access
+      contents: write
     outputs:
       release: ${{ steps.draft.outputs.release }}
       tag: ${{ steps.draft.outputs.tag }}
@@ -61,7 +56,6 @@ jobs:
           echo "release=$release" >>"$GITHUB_OUTPUT"
           echo "tag=$tag" >>"$GITHUB_OUTPUT"
 
-  # Nothing to release: build and test with a read-only token.
   check:
     needs: plan
     if: ${{ !cancelled() && (needs.plan.result == 'skipped' || needs.plan.outputs.release == 'false') }}
@@ -82,7 +76,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Runs the type check, the tests and the production build.
       - run: npm run ${{ matrix.script }}
 
   build:
@@ -97,7 +90,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
-      contents: write # upload to the draft release
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,7 +100,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Runs the type check, the tests and the production build.
       - run: npm run ${{ matrix.script }}
       - name: Upload to the draft release
         shell: bash
@@ -129,8 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # publish the draft
-      id-token: write # wymagane do Trusted Publishing z Marketplace
+      contents: write
+      id-token: write
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -146,13 +138,10 @@ jobs:
             exit 1
           fi
 
-          # 1. Pobierz oba pliki .vsix z draftu na GitHubie
           gh release download "$TAG" --pattern "*.vsix"
 
-          # 2. Opublikuj obie platformy w VS Code Marketplace
           VERSION="${TAG#v}"
-          npx @vscode/vsce publish --azure-credential --target win32-x64 --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
-          npx @vscode/vsce publish --azure-credential --target linux-x64 --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --azure-credential --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --azure-credential --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
 
-          # 3. Dopiero po udanej publikacji oznacz GitHub Release jako opublikowany
           gh release edit "$TAG" --draft=false
