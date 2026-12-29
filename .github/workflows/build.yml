@@ -127,10 +127,14 @@ jobs:
   publish:
     needs: [plan, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write # publish the draft
+      id-token: write # wymagane do Trusted Publishing z Marketplace
     steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -141,4 +145,14 @@ jobs:
             echo "::error::$TAG is no longer a draft of this commit"
             exit 1
           fi
+
+          # 1. Pobierz oba pliki .vsix z draftu na GitHubie
+          gh release download "$TAG" --pattern "*.vsix"
+
+          # 2. Opublikuj obie platformy w VS Code Marketplace
+          VERSION="${TAG#v}"
+          npx @vscode/vsce publish --azure-credential --target win32-x64 --packagePath "prompt-optimizer-claude-win32-x64-$VERSION.vsix"
+          npx @vscode/vsce publish --azure-credential --target linux-x64 --packagePath "prompt-optimizer-claude-linux-x64-$VERSION.vsix"
+
+          # 3. Dopiero po udanej publikacji oznacz GitHub Release jako opublikowany
           gh release edit "$TAG" --draft=false

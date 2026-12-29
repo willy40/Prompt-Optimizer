@@ -2,9 +2,10 @@
   "name": "prompt-optimizer-claude",
   "displayName": "Claude with Prompt Optimizer",
   "description": "Claude agent panel that rewrites prompts with Gemini or Azure OpenAI before sending them.",
-  "version": "0.0.26",
+  "version": "0.0.27",
   "private": false,
   "publisher": "willy40",
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/willy40/Prompt-Optimizer.git"
