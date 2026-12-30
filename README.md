@@ -1,4 +1,7 @@
 # Claude with Prompt Optimizer
+[![VS Code Marketplace](https://img.shields.io/github/v/release/willy40/Prompt-Optimizer?style=flat-square&logo=visual-studio-code&label=VS%20Code%20Marketplace&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=willy40-dev.claude-prompt-optimizer)
+[![Visual Studio Marketplace Installs](https://vsmarketplacebadges.dev/installs-short/willy40-dev.claude-prompt-optimizer.svg?style=flat-square&colorB=blue)](https://marketplace.visualstudio.com/items?itemName=willy40-dev.claude-prompt-optimizer)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)
 
 A VS Code extension with a Claude agent panel. It rewrites your prompt with Gemini (default) or Azure OpenAI, shows a preview, and sends it to Claude through the Claude Agent SDK, using your own Claude subscription (no Anthropic API key).
 
