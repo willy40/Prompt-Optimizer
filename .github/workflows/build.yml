@@ -142,6 +142,7 @@ jobs:
 
           VERSION="${TAG#v}"
           npx @vscode/vsce publish --oidc --packagePath "claude-prompt-optimizer-win32-x64-$VERSION.vsix"
+          sleep 90
           npx @vscode/vsce publish --oidc --packagePath "claude-prompt-optimizer-linux-x64-$VERSION.vsix"
 
           gh release edit "$TAG" --draft=false
