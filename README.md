@@ -58,19 +58,20 @@ Details: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## Installation
 
-Download a file from the repository's **Releases** page. The repository is private, so you have to be signed in to GitHub.
+Install directly from the [VS Code Marketplace](vscode:extension/willy40-dev.claude-prompt-optimizer) or run the following command in Quick Open (`Ctrl+P` / `Cmd+P`):
 
-| Where VS Code runs the extension | File |
-| --- | --- |
-| Local window on Windows | `prompt-optimizer-claude-win32-x64-<version>.vsix` |
-| Dev container, remote Linux or local Linux | `prompt-optimizer-claude-linux-x64-<version>.vsix` |
+```text
+ext install willy40-dev.claude-prompt-optimizer
+```
 
-Install it in one of two ways:
+### Offline / Manual installation
 
-- `code --install-extension <file>.vsix`
-- the Extensions view, the `...` menu, **Install from VSIX...**
+Alternatively, download a `.vsix` package from the repository's **Releases** page:
 
-For a dev container, install from a window that is connected to the container. The container needs its own Claude sign-in and its own API key.
+- **Windows (local):** `claude-prompt-optimizer-win32-x64-<version>.vsix`
+- **Linux / Dev Container / Remote:** `claude-prompt-optimizer-linux-x64-<version>.vsix`
+
+Install it via CLI (`code --install-extension <file>.vsix`) or in the Extensions view (`...` menu -> **Install from VSIX...**). For a dev container, install from a window connected to that container (it requires its own Claude login and API key).
 
 ## First configuration
 
