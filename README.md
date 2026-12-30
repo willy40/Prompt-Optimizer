@@ -58,7 +58,7 @@ Details: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 ## Installation
 
-Install directly from the [VS Code Marketplace](vscode:extension/willy40-dev.claude-prompt-optimizer) or run the following command in Quick Open (`Ctrl+P` / `Cmd+P`):
+Install directly from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=willy40-dev.claude-prompt-optimizer) or run the following command in Quick Open (`Ctrl+P` / `Cmd+P`):
 
 ```text
 ext install willy40-dev.claude-prompt-optimizer
