@@ -52,6 +52,7 @@ function byId<T extends HTMLElement>(id: string): T {
 const log = byId('log');
 const cards = byId('cards');
 const status = byId('status');
+const working = byId('working');
 const input = byId<HTMLTextAreaElement>('input');
 const submitButton = byId<HTMLButtonElement>('submit');
 const modelSelect = byId<HTMLSelectElement>('model');
@@ -490,6 +491,7 @@ const sessionsView = createSessionsView(cards, (message) => vscode.postMessage(m
 function updateControls(): void {
   sessionsView.setLocked(phase !== 'idle');
   const busy = phase === 'optimizing' || phase === 'running';
+  working.hidden = !busy;
   submitButton.textContent = busy ? 'Stop' : 'Wyślij';
   submitButton.disabled = phase === 'awaiting_preview';
   status.textContent =

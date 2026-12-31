@@ -97,6 +97,24 @@ describe('host helpers', () => {
   });
 });
 
+describe('composer and status row', () => {
+  const html = renderHtml({ scriptUri: 's.js', styleUri: 's.css', cspSource: 'src:', nonce: 'N' });
+
+  it('has the model picker before the mode picker, not in the toolbar', () => {
+    const toolbar = /<header class="toolbar">[\s\S]*?<\/header>/.exec(html)?.[0] ?? '';
+    assert.ok(toolbar);
+    assert.doesNotMatch(toolbar, /id="model"/);
+    const row = html.indexOf('class="composer-row"');
+    const model = html.indexOf('id="model"');
+    assert.ok(row >= 0 && row < model && model < html.indexOf('id="permission-mode"'));
+  });
+
+  it('has a hidden working cat outside the status text', () => {
+    assert.match(html, /<span id="working" class="cat" hidden><svg [^>]*aria-hidden="true"/);
+    assert.match(html, /<\/svg><\/span>\s*<div id="status" role="status"><\/div>/);
+  });
+});
+
 describe('permission mode picker', () => {
   it('offers exactly the four modes', () => {
     const html = renderHtml({ scriptUri: 's.js', styleUri: 's.css', cspSource: 'src:', nonce: 'N' });

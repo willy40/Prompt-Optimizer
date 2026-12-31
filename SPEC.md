@@ -206,8 +206,9 @@ A VS Code extension, similar to Claude Code, that rewrites each prompt with Gemi
 - Loads user, project and local settings (`CLAUDE.md`, skills, MCP servers, permission rules), with the `claude_code` system prompt preset, plus one appended sentence asking for file references as `relative/path.ext:line` (section 3.7).
 - Partial messages are enabled for streaming.
 - Model selector in the panel: Sonnet (default), Opus, Haiku. The last pick (also by `/model`) is kept per workspace in `workspaceState`; first start uses `claude.model`. Refusal fallbacks and other switches by Claude are not remembered.
-- The input area is one rounded box with the text field and a row holding the permission mode, the editor context and Send. Corners use the radius variables in `media/main.css`.
-- The model and permission mode pickers use the customizable `select` (`appearance: base-select`), so their popups are rounded and use the theme colours. The mode popup opens upwards and shows a short description of each mode.
+- The input area is one rounded box with the text field and a row holding the model, the permission mode, the editor context and Send. In a narrow panel the context goes below the row. Corners use the radius variables in `media/main.css`.
+- The model and permission mode pickers use the customizable `select` (`appearance: base-select`), so their popups are rounded and use the theme colours. Both popups open upwards; the mode popup shows a short description of each mode.
+- While a prompt is optimized or Claude works, a small cat walks in place next to the status text. It is an inline SVG animated in `media/main.css`, hidden from screen readers, and stands still when the system asks for reduced motion.
 - The agent process environment is `process.env` without `ANTHROPIC_API_KEY` (it would override the subscription), `CLAUDE_CODE_OAUTH_TOKEN1`, `OPENAI_API_KEY`, `OPENAI_ENDPOINT` and the old names `OPENAI_KEY`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_ENDPOINT` (commands run by the agent must not see them).
 
 ### 6.1 Session usage

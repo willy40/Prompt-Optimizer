@@ -120,6 +120,10 @@ select.pill {
     box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
   }
 
+  #model::picker(select) {
+    position-area: block-start span-inline-end;
+  }
+
   #permission-mode::picker(select) {
     width: 260px;
     position-area: block-start span-inline-end;
@@ -303,7 +307,6 @@ button:disabled {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   height: calc(1.5em + 4px);
   padding: 0 8px;
@@ -315,6 +318,73 @@ button:disabled {
   color: var(--vscode-descriptionForeground);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Group opacity: the overlapping parts of the cat do not show through each other. */
+.cat {
+  display: flex;
+  flex: none;
+  opacity: 0.85;
+}
+
+.cat[hidden] {
+  display: none;
+}
+
+.cat-far {
+  opacity: 0.55;
+}
+
+/* The cat walks in place: diagonal pairs of legs swing in turn, from their tops. */
+.cat-leg-a,
+.cat-leg-b {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: cat-step 0.36s ease-in-out infinite alternate;
+}
+
+.cat-leg-b {
+  animation-direction: alternate-reverse;
+}
+
+.cat-body {
+  animation: cat-bob 0.18s ease-in-out infinite alternate;
+}
+
+.cat-tail {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  animation: cat-wag 0.72s ease-in-out infinite alternate;
+}
+
+@keyframes cat-step {
+  from {
+    transform: rotate(25deg);
+  }
+  to {
+    transform: rotate(-25deg);
+  }
+}
+
+@keyframes cat-bob {
+  to {
+    transform: translateY(-0.7px);
+  }
+}
+
+@keyframes cat-wag {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat * {
+    animation: none;
+  }
 }
 
 #save-selection {
@@ -997,8 +1067,17 @@ button.session .muted {
   font-weight: 600;
 }
 
-/* Too narrow for one row: the context label goes under the mode picker and Send. */
-@media (max-width: 300px) {
+/* Too narrow for one row: the context label goes under the pickers and Send. */
+@media (max-width: 380px) {
+  .composer-row {
+    gap: 4px;
+  }
+
+  /* Keeps Send in the first row with the longest mode label. */
+  .composer-row select {
+    padding-inline: 7px;
+  }
+
   button.context,
   button.context:hover:enabled {
     flex-basis: 100%;
